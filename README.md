@@ -102,7 +102,7 @@ dotnet test                                   # runs the tests
 dotnet run --project src/EnshroudedSaveEditor.App
 ```
 
-Tests that need real saves (`tests/fixtures/real/`, not in the repo) or an Enshrouded install skip without them.
+Tests that need real saves (`tests/fixtures/real/`, not in the repo) or an Enshrouded install skip without them. For tests that should run anywhere, `tests/EnshroudedSaveEditor.Core.Tests/TestSupport/SyntheticSave.cs` builds a small character save in code, with documented contents.
 
 To check your own saves, for example after a game patch, point `ENSHROUDED_SAVES` at a folder of `characterN.ksd` files (such as your Steam `remote` folder; its `backup` subfolder is included). Each save is copied to a temp folder, then opened, written back and edited there; the originals are only read.
 
