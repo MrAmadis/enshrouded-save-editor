@@ -46,17 +46,36 @@ public sealed class KfcGameDataTests(InstallDataFixture fixture) : IClassFixture
     static readonly ReferenceGameData Reference = ReferenceGameData.Load();
 
     /// <summary>
+    /// Stack sizes the post-launch patches raised (reference → install). At launch every stack matched; after the
+    /// December 2026 patch 117 items have one of these raises and no other stack differs.
+    /// </summary>
+    static readonly HashSet<(int From, int To)> PatchedStacks = [(20, 100), (30, 100), (250, 1000), (500, 1000)];
+
+    /// <summary>
+    /// The reference item with the changes later game builds are known to make applied, so they don't count as
+    /// mismatches: a raised stack size from <see cref="PatchedStacks"/>, and a real name where the reference only has the
+    /// internal name as a placeholder. Any other difference still counts.
+    /// </summary>
+    static ItemInfo Patched(ItemInfo want, ItemInfo got) => want with
+    {
+        MaxStack = PatchedStacks.Contains((want.MaxStack, got.MaxStack)) ? got.MaxStack : want.MaxStack,
+        Name = want.Name == want.InternalName && got.Name.Length > 0 ? got.Name : want.Name,
+    };
+
+    /// <summary>
     /// At least 95 % of the reference items are in the install, and at least <paramref name="share"/> of those have equal
-    /// fields. The reference is an older game build (2026-10-15, the install 2026-10-20): items removed from the game since
-    /// can't be present, and renamed or rebalanced ones differ (docs/research/kfc-format.md, "Match with the reference").
+    /// fields. The reference is an older game build (2026-10-15): items removed from the game since can't be present,
+    /// and renamed or rebalanced ones differ (docs/research/kfc-format.md, "Match with the reference"). Known patch
+    /// changes are applied to the reference first (<see cref="Patched"/>).
     /// </summary>
     static void AssertItemsMatch<T>(IItemCatalog items, double share, Func<ItemInfo, T> fields)
     {
         var mismatches = new List<string>();
         int present = 0, matched = 0;
-        foreach (var want in Reference.Items.All)
+        foreach (var original in Reference.Items.All)
         {
-            if (items.Find(want.Id) is not { } got) continue;
+            if (items.Find(original.Id) is not { } got) continue;
+            var want = Patched(original, got);
             present++;
             if (EqualityComparer<T>.Default.Equals(fields(got), fields(want))) matched++;
             else if (mismatches.Count < 25) mismatches.Add($"{want.Id:x8} {want.InternalName}: want {fields(want)}, got {fields(got)}");
