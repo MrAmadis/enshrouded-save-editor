@@ -194,4 +194,4 @@ The bit 0 size comes from the anchor: with 1 byte the strict parse ends at exact
 
 With both changes all seven v6 payloads parse `Full` and round-trip. The strict layout accepts a 22- or a 30-byte tail; the tail stays opaque. `SupportedVersions` accepts `character_data` 3–4 and `player_character` 5–6.
 
-**Not checked yet:** whether the game accepts saves the editor wrote at v6. Load one in the game before you rely on it.
+**In game (2026-12-05):** a v6 character edited and saved by the editor loaded in the game with the edit in place.
