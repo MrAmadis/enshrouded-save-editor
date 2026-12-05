@@ -44,6 +44,9 @@ public sealed class ChangeLog
 
     public static string Removed(string item, int count) => $"Removed {item}{Times(count)}";
 
+    /// <summary>"Duplicated Hunting Bow", or "Duplicated Copper Ore ×10".</summary>
+    public static string Duplicated(string item, int count) => $"Duplicated {item}{Times(count)}";
+
     public static string Moved(string item) => $"Moved {item}";
 
     public static string Equipped(string item) => $"Equipped {item}";

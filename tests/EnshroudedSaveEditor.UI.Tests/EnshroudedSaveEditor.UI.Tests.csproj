@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\EnshroudedSaveEditor.UI\EnshroudedSaveEditor.UI.csproj" />
     <Compile Include="..\EnshroudedSaveEditor.Core.Tests\TestSupport\Fixtures.cs" Link="TestSupport\Fixtures.cs" />
+    <Compile Include="..\EnshroudedSaveEditor.Core.Tests\TestSupport\SyntheticSave.cs" Link="TestSupport\SyntheticSave.cs" />
   </ItemGroup>
 
   <ItemGroup>

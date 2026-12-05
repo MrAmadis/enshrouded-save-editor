@@ -400,6 +400,23 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
     }
 
     /// <summary>
+    /// Copies the item in <paramref name="from"/> into the first free backpack slot (<see cref="InventoryEditor.Duplicate"/>)
+    /// and returns where the copy went, so it can be selected.
+    /// </summary>
+    public (SessionView View, ItemRef Copy) DuplicateItem(ItemRef from)
+    {
+        ItemRef copy = default;
+        var view = Edit(s =>
+        {
+            var inventory = Inventory(s);
+            var item = inventory.At(from);
+            copy = inventory.Duplicate(from);
+            return ChangeLog.Duplicated(ItemName(item!.ItemId), item.Count);
+        });
+        return (view, copy);
+    }
+
+    /// <summary>
     /// Every item the Add item browser offers, by name: all but Customization. Built once; an entry's icon is resolved when
     /// it is shown.
     /// </summary>

@@ -401,7 +401,7 @@ public class InventoryTests
     {
         var raw = Raw("character2.ksd");
         var statusAt = PlayerCharacter.LevelOffset + 12 + 5 * 30;
-        raw[statusAt + 4 + 27 + 20] |= 0x01;                        // second status entry: field mask 0x10 → 0x11 (bit 0 unknown)
+        raw[statusAt + 4 + 27 + 20] |= 0x20;                        // second status entry: field mask 0x10 → 0x30 (bit 5 unknown)
         var pc = PlayerCharacter.Parse(raw, IsItem);
 
         Assert.Equal(InventoryStatus.InPlaceOnly, pc.InventoryStatus);

@@ -189,6 +189,29 @@ public sealed class InventoryEditor(SaveSession s, IItemCatalog items)
     }
 
     /// <summary>
+    /// Copies the item in <paramref name="from"/>, with every field (level, durability, rarity, gem, …), into the first
+    /// free slot of the backpack grid, as <see cref="Add"/> picks it, and returns that slot. Equipped items are copied into
+    /// the backpack too. <see cref="InventoryStatus.Full"/> only; appearance (Customization) items, which
+    /// <see cref="Add"/> refuses, are refused here too.
+    /// </summary>
+    public ItemRef Duplicate(ItemRef from)
+    {
+        EnsureFull();
+        var src = At(from) ?? throw new EditRejectedException(EmptySlot);
+        if (items.Find(src.ItemId) is { Category: ItemCategory.Customization })
+            throw new EditRejectedException("Appearance items can't be duplicated.");
+        var at = FirstFree(ExtraCapacity) ?? throw new EditRejectedException(NoRoom);
+        var list = s.Player.Container(at.Kind)!.Records;
+        var ghost = Find(at);
+        if (ghost is null) EnsureRoom(list);
+        var copy = src.CopyTo(at.Slot);
+        if (ghost is not null) list[list.IndexOf(ghost)] = copy;
+        else Insert(list, copy);
+        s.MarkChanged();
+        return at;
+    }
+
+    /// <summary>
     /// Takes an equipped item off into the first free slot of the backpack grid (<see cref="FirstFree"/>; the base rows
     /// only for the backpack itself, whose extension goes with it) and returns that slot. <see cref="InventoryStatus.Full"/> only.
     /// </summary>

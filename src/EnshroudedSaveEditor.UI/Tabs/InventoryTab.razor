@@ -162,14 +162,21 @@ else
                             </span>
                         </div>
                     }
-                    @if (sel.Ref.Kind == ContainerKind.Equipped)
-                    {
-                        <button class="btn unequip" disabled="@(!canMove)" title="@moveOff" @onclick="() => Unequip(sel.Ref)">Unequip</button>
-                    }
-                    else
-                    {
-                        <button class="btn danger remove" disabled="@(!canMove)" title="@moveOff" @onclick="() => Remove(sel.Ref)">Remove from backpack</button>
-                    }
+                    <div class="actions">
+                        @if (item.Category != ItemCategory.Customization)
+                        {
+                            <button class="btn duplicate" disabled="@(!canMove)" title="@(moveOff ?? "Put a copy in the first free backpack slot")"
+                                    @onclick="() => Duplicate(sel.Ref)">Duplicate</button>
+                        }
+                        @if (sel.Ref.Kind == ContainerKind.Equipped)
+                        {
+                            <button class="btn unequip" disabled="@(!canMove)" title="@moveOff" @onclick="() => Unequip(sel.Ref)">Unequip</button>
+                        }
+                        else
+                        {
+                            <button class="btn danger remove" disabled="@(!canMove)" title="@moveOff" @onclick="() => Remove(sel.Ref)">Remove from backpack</button>
+                        }
+                    </div>
                 </div>
             }
             else
@@ -293,6 +300,18 @@ else
         _adding = false;
         _selected = added;
         _error = null;
+    }
+
+    /// <summary>The copy goes to the first free backpack slot and is selected there.</summary>
+    private void Duplicate(ItemRef r)
+    {
+        ItemRef copy = default;
+        if (Try(() =>
+        {
+            (var view, copy) = EditorService.DuplicateItem(r);
+            return view;
+        }))
+            _selected = copy;
     }
 
     /// <summary>A drop moves the dragged item there, or swaps it with the item there; the service refuses what it can't do.</summary>

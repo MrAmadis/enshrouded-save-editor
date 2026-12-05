@@ -56,7 +56,7 @@ Both map options worked in testing, but not every effect in the game has been ch
 **Requirements**
 - Windows 10 or 11, 64-bit. Nothing to install: .NET is built into the exe.
 - Microsoft Edge WebView2 Runtime. Windows 11 includes it, and most Windows 10 PCs already have it. If it's missing, the editor says so and opens Microsoft's download page.
-- Enshrouded 1.0 character saves (`characterN.ksd`), Steam or local. Tested on the game's Steam update of October 21, 2026. Early Access saves aren't supported.
+- Enshrouded 1.0 character saves (`characterN.ksd`), Steam or local. Tested on the game's Steam updates of October 21, 2026 and December 2026 (build 27093864); saves from before and after the December patch both work. Early Access saves aren't supported.
 
 **Steps**
 1. Download `EnshroudedSaveEditor-<version>.zip` from the [latest release](https://github.com/MrAmadis/enshrouded-save-editor/releases/latest) and unzip it anywhere.
@@ -102,7 +102,14 @@ dotnet test                                   # runs the tests
 dotnet run --project src/EnshroudedSaveEditor.App
 ```
 
-Tests that need real saves (`tests/fixtures/real/`, not in the repo) or an Enshrouded install skip without them.
+Tests that need real saves (`tests/fixtures/real/`, not in the repo) or an Enshrouded install skip without them. For tests that should run anywhere, `tests/EnshroudedSaveEditor.Core.Tests/TestSupport/SyntheticSave.cs` builds a small character save in code, with documented contents.
+
+To check your own saves, for example after a game patch, point `ENSHROUDED_SAVES` at a folder of `characterN.ksd` files (such as your Steam `remote` folder; its `backup` subfolder is included). Each save is copied to a temp folder, then opened, written back and edited there; the originals are only read.
+
+```powershell
+$env:ENSHROUDED_SAVES = "<Steam>\userdata\<your id>\1203620\remote"
+dotnet test --project tests/EnshroudedSaveEditor.Core.Tests --filter-class "EnshroudedSaveEditor.Tests.AnySaveFolderTests"
+```
 
 The release exe is a self-contained single file:
 

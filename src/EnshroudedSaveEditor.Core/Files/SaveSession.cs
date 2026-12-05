@@ -91,7 +91,7 @@ public sealed class SaveSession
         foreach (var s in file.Sections)
         {
             if (!s.ChecksumValid) problems.Add($"checksum mismatch in '{s.Name}'");
-            if (SupportedVersions.Sections.TryGetValue(s.Name, out var v) && s.DataVersion != v)
+            if (!SupportedVersions.IsSupported(s.Name, s.DataVersion))
                 problems.Add($"unsupported data version {s.DataVersion} in '{s.Name}'");
         }
 
