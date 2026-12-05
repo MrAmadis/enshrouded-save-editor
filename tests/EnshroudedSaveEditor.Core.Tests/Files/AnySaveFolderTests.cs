@@ -1,6 +1,9 @@
 using EnshroudedSaveEditor.Core.Container;
+using EnshroudedSaveEditor.Core.Editing;
 using EnshroudedSaveEditor.Core.Files;
+using EnshroudedSaveEditor.Core.Model;
 using EnshroudedSaveEditor.Core.Records;
+using EnshroudedSaveEditor.GameData;
 
 namespace EnshroudedSaveEditor.Tests;
 
@@ -123,5 +126,38 @@ public sealed class AnySaveFolderTests : IDisposable
         Assert.Equal(knowledge, after.Knowledge.ToBytes());
         if (stack is not null)
             Assert.Equal(stack.Count, after.Player.Container(ContainerKind.Inventory)!.Records.Single(r => r.Slot == stack.Slot).Count);
+    }
+
+    [Theory, MemberData(nameof(Saves))]
+    public void A_duplicated_item_saves_as_an_exact_copy(string save)
+    {
+        var path = Copy(save);
+        SkipUnlessPlayed(KsdFile.Parse(File.ReadAllBytes(path)));
+        var s = SaveSession.Open(path, AnyItem);
+        if (s.Player.InventoryStatus != InventoryStatus.Full) Assert.Skip("Duplicating needs a fully read inventory.");
+        var items = ReferenceGameData.Load().Items;
+        var editor = new InventoryEditor(s, items);
+        var source = s.Player.Container(ContainerKind.Inventory)!.Records
+            .Concat(s.Player.Container(ContainerKind.Extra)!.Records)
+            .Where(r => !r.IsGhost && items.Find(r.ItemId) is not { Category: ItemCategory.Customization })
+            .MaxBy(r => System.Numerics.BitOperations.PopCount(r.Flags));   // the item with the most fields to copy
+        if (source is null) Assert.Skip("No item in the backpack to duplicate.");
+        var from = new ItemRef(s.Player.Containers.Single(c => c.Records.Contains(source)).Kind, source.Slot);
+        if (InventoryLayout.BackpackGrid(editor.ExtraCapacity).All(r => editor.At(r) is not null)) Assert.Skip("The backpack is full.");
+
+        var to = editor.Duplicate(from);
+        Assert.Equal(SaveResult.Saved, s.Save(new BackupService(Path.Combine(_tmp, "backups")), new NoGame()));
+
+        var after = new InventoryEditor(SaveSession.Open(path, AnyItem), items);
+        var original = Encoded(source)[1..];                           // everything after the slot byte
+        Assert.Equal(original, Encoded(after.At(to)!)[1..]);
+        Assert.Equal(original, Encoded(after.At(from)!)[1..]);
+    }
+
+    static byte[] Encoded(ItemRecord r)
+    {
+        var b = new byte[r.EncodedLength];
+        r.WriteTo(b);
+        return b;
     }
 }

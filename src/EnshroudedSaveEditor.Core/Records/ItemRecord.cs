@@ -52,6 +52,12 @@ public sealed class ItemRecord
     /// <summary>A remembered but empty stack: count 0 and no fields.</summary>
     public bool IsGhost => Count == 0 && Flags == 0;
 
+    /// <summary>A copy with every field, in <paramref name="slot"/>.</summary>
+    public ItemRecord CopyTo(byte slot) => new(slot, ItemId, Count)
+    {
+        Level = Level, Durability = Durability, Bit2 = _bit2, Transmog = _transmog, Rarity = Rarity, Gem = Gem,
+    };
+
     public int EncodedLength
     {
         get

@@ -97,7 +97,8 @@
                         <div class="field how-many">
                             <label>How many</label>
                             <Stepper Value="@(gear ? 1 : _count)" Min="1" Max="p.MaxStack" ShowMax="true" Disabled="gear"
-                                     Note="@(gear ? "gear doesn't stack" : null)" OnCommit="v => _count = (int)v" />
+                                     Note="@(gear ? "gear doesn't stack" : null)" Chips="@(gear ? null : CountChips(p.MaxStack))"
+                                     OnCommit="v => _count = (int)v" />
                         </div>
                         @if (_fields.Level is not null)
                         {
@@ -164,6 +165,9 @@
     /// <summary>The picked item's default level (null when it gets no level field) and whether it gets a rarity.</summary>
     private (int? Level, bool Rarity) _fields;
     private int _count = 1;
+
+    /// <summary>One-click counts under the stepper: a single item or a full stack.</summary>
+    private static IReadOnlyList<(string, long)> CountChips(int max) => [("1", 1), ("Max", max)];
     private int _level = 1;
     private Rarity _pickRarity;
     private string? _error;
