@@ -233,6 +233,20 @@ Ward", "Archer Gloves" → "Cutthroat Gloves"; the reference often has the old `
 (`Ammo_T6_Spell_MagicShield_lvl43` → `_lvl38`), rebalanced ammunition and spell levels, items the reference listed by
 internal name that now have names (T7 materials), and items removed from the game.
 
+**After the December 2026 patch** (Steam build 27093864, measured 2026-12-05) the install drifted further from the
+reference. 3,496 reference ids are present. Without adjustment, Name/MaxStack/Category/MinLevel/MaxLevel match for 3,239
+(92.6 %) and the editing rules for 3,373 (96.5 %), below the tests' 95 % and 99 %. Almost all of it is two kinds of
+change:
+
+- **Stack sizes raised:** 117 items, every one 20 → 100, 30 → 100, 250 → 1000 or 500 → 1000 (food, grenades, farm
+  soil). No other stack differs.
+- **Names filled in:** 32 items the reference lists by internal name (e.g. `T7_Seedling_Fruit_Artichoke`) have real
+  names in the install.
+
+The tests apply these two changes to the reference before comparing (`KfcGameDataTests.Patched`). The reference file
+itself stays unmodified. After that, 3,378 match (96.6 %) and the editing rules 3,490 (99.8 %). Slot/WeaponType/
+BaseRarity are unchanged at 3,412 (97.6 %). The rest are renames and rebalanced levels, as before.
+
 ## Cache and load time
 
 The extracted pieces are cached as JSON in `<AppDataRoot>\cache\gamedata\install.json` (1.6 MB), keyed to the size and

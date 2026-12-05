@@ -104,6 +104,13 @@ dotnet run --project src/EnshroudedSaveEditor.App
 
 Tests that need real saves (`tests/fixtures/real/`, not in the repo) or an Enshrouded install skip without them.
 
+To check your own saves, for example after a game patch, point `ENSHROUDED_SAVES` at a folder of `characterN.ksd` files (such as your Steam `remote` folder; its `backup` subfolder is included). Each save is copied to a temp folder, then opened, written back and edited there; the originals are only read.
+
+```powershell
+$env:ENSHROUDED_SAVES = "<Steam>\userdata\<your id>\1203620\remote"
+dotnet test --project tests/EnshroudedSaveEditor.Core.Tests --filter-class "EnshroudedSaveEditor.Tests.AnySaveFolderTests"
+```
+
 The release exe is a self-contained single file:
 
 ```powershell

@@ -174,3 +174,24 @@ The brief's minimum was character2 `Full` and character0/1 at least `InPlaceOnly
 - **Task 10 / Task 16:** these tests use character1 as the `InPlaceOnly` example (`InPlaceOnly_allows_count_but_not_add`, `Add_disabled_for_InPlaceOnly_character`). character1 is now `Full`. An `InPlaceOnly` case can be made the way `InventoryTests` does it: break the tail anchor of a character2 copy.
 - **Task 10:** Equipped add/remove/move must stay blocked (`ToBytes` throws on an Equipped count change). Equipped edits in place (count, level, rarity, durability) are fine. *(Task 12: swaps with an item that fits the position are allowed, because they keep the mask and the count. Equipping into an empty position and unequipping stay blocked, §4.)*
 - **Spec §6.4:** the note that "Customization items … sit among the records" is explained in §1 above. They are in the prefix, and no inventory record is a Customization item in any of the 13 payloads.
+
+## 7. December 2026 patch: character_data v4, player_character v6
+
+Status: **2026-12-05.** The game's December 2026 patch (Steam build 27093864) writes `character_data` at data version 4 and `player_character` at 6. Version 1.0.0 of the editor accepted only 3 and 5, so it opened every character the game had saved since the patch as Unsupported.
+
+**Sources:** one Steam character saved across the patch: its game backups from Nov 28 (v3/v5) and Dec 4–5 (v4/v6, six files plus the live save), and two other characters still at v3/v5. Read-only probes of copies.
+
+**character_data v4.** The slot, storage tag, name and GUID are where they were in v3. The bytes after them, which the editor keeps opaque, are lists of u32 ids that grew as the character progressed. The parser needs no change.
+
+**player_character v6.** Everything up to the tail is laid out as in v5. Two differences:
+
+| What | v5 | v6 |
+|---|---|---|
+| Tail | 22 bytes, `02 00 03 00 b4 b5 [12 bytes] [4 zero]` | 30 bytes: 8 bytes inserted after byte 4. On every v6 save seen they read as a negative i64, like status field bit 4 |
+| Status field bit 0 | never seen | **1 byte** (`12`), on the new effect `1b940242` with mask `0d` |
+
+The bit 0 size comes from the anchor: with 1 byte the strict parse ends at exactly a 30-byte tail starting `02 00 03 00`, and any other size misses it. Status bit 0 may predate v6 and simply never have been seen before.
+
+With both changes all seven v6 payloads parse `Full` and round-trip. The strict layout accepts a 22- or a 30-byte tail; the tail stays opaque. `SupportedVersions` accepts `character_data` 3–4 and `player_character` 5–6.
+
+**Not checked yet:** whether the game accepts saves the editor wrote at v6. Load one in the game before you rely on it.

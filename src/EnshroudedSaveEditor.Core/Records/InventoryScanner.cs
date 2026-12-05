@@ -50,14 +50,17 @@ internal sealed record InventoryScan(InventoryStatus Status, IReadOnlyList<ItemC
 
 /// <summary>
 /// Locates the item containers after the skill list (layout in docs/research/player-character.md).
-/// First tries the strict layout, which must account for every byte up to a fixed 22-byte tail; only that
+/// First tries the strict layout, which must account for every byte up to a fixed-length tail (22 or 30 bytes); only that
 /// gives <see cref="InventoryStatus.Full"/>. Otherwise falls back to the search from Kimikozi's lib/pc.js
 /// (MIT; see THIRD_PARTY.md), which gives at most <see cref="InventoryStatus.InPlaceOnly"/>.
 /// </summary>
 internal static class InventoryScanner
 {
-    /// <summary>Status entry field sizes by bit of its u16 field mask (bits 1–4 observed; others unknown).</summary>
-    static readonly Dictionary<int, int> StatusFieldSizes = new() { [1] = 4, [2] = 4, [3] = 1, [4] = 8 };
+    /// <summary>
+    /// Status entry field sizes by bit of its u16 field mask (bits 0–4 observed; others unknown). Bit 0 (1 byte) was
+    /// first seen in a December 2026 save (effect <c>1b940242</c>, mask <c>0d</c>).
+    /// </summary>
+    static readonly Dictionary<int, int> StatusFieldSizes = new() { [0] = 1, [1] = 4, [2] = 4, [3] = 1, [4] = 8 };
 
     const int StatusEntryHeader = 22;       // [u32 id][u64][u64][u16 field mask]
 
@@ -73,7 +76,10 @@ internal static class InventoryScanner
     const int InventoryHeader = 4;          // [u8 5][u8 n2][u8 ?][u8 n3]
     const byte InventoryHeaderMarker = 0x05;
     static readonly byte[] TailStart = { 0x02, 0x00, 0x03, 0x00 };
-    const int TailLength = 22;
+    /// <summary>
+    /// 22 bytes up to player_character v5; v6 (December 2026 patch) inserts 8 bytes after byte 4, making 30.
+    /// </summary>
+    static readonly int[] TailLengths = [22, 30];
 
     static readonly Func<uint, bool> AnyId = static _ => true;
 
@@ -105,7 +111,7 @@ internal static class InventoryScanner
     /// <summary>
     /// Status list; the Equipped header <c>[u32 field mask]</c> (see <see cref="EquippedHeader"/>), one record per set
     /// bit 0–15 with slot bytes 0…n−1, then one u16 per set bit 16–18; the inventory header <c>[u8 5][u8 n2][u8][u8 n3]</c>;
-    /// n2 Inventory and n3 Extra records; a 22-byte tail starting <c>02 00 03 00</c> that ends the data. Item ids
+    /// n2 Inventory and n3 Extra records; a 22- or 30-byte tail starting <c>02 00 03 00</c> that ends the data. Item ids
     /// aren't checked: the layout itself is the check.
     /// </summary>
     static InventoryScan? Strict(byte[] d, int statusAt)
@@ -125,7 +131,7 @@ internal static class InventoryScanner
         p = header + InventoryHeader;
         if (ReadCount(d, ref p, d[header + 1], AnyId) is not { } inventory) return null;
         if (ReadCount(d, ref p, d[header + 3], AnyId) is not { } extra) return null;
-        if (d.Length - p != TailLength || !d.AsSpan(p, TailStart.Length).SequenceEqual(TailStart)) return null;
+        if (!TailLengths.Contains(d.Length - p) || !d.AsSpan(p, TailStart.Length).SequenceEqual(TailStart)) return null;
 
         var eq = new ItemContainer(ContainerKind.Equipped, equipped);
         var inv = new ItemContainer(ContainerKind.Inventory, inventory);
