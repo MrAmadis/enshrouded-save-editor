@@ -15,14 +15,21 @@ public static class SupportedVersions
 {
     public const ushort Container = 2;
 
-    public static IReadOnlyDictionary<string, uint> Sections { get; } = new Dictionary<string, uint>
+    /// <summary>
+    /// Accepted data versions per section. character_data 4 and player_character 6 arrived with the game's
+    /// December 2026 patch (docs/research/player-character.md §7).
+    /// </summary>
+    public static IReadOnlyDictionary<string, uint[]> Sections { get; } = new Dictionary<string, uint[]>
     {
-        ["character_data"] = 3,
-        ["player_character"] = 5,
-        ["player_knowledge"] = 100,
-        ["voiceover"] = 1,
-        ["fogofwar"] = 1,
+        ["character_data"] = [3, 4],
+        ["player_character"] = [5, 6],
+        ["player_knowledge"] = [100],
+        ["voiceover"] = [1],
+        ["fogofwar"] = [1],
     };
+
+    public static bool IsSupported(string section, uint dataVersion) =>
+        !Sections.TryGetValue(section, out var versions) || versions.Contains(dataVersion);
 }
 
 /// <summary>Finds and summarises character saves. Strictly read-only.</summary>
@@ -127,11 +134,11 @@ public sealed partial class SaveLocator
                 }
                 if (!s.ChecksumValid) return Fail(CharacterStatus.Damaged, $"Checksum mismatch in section '{secName}'.", file);
             }
-            foreach (var (secName, ver) in SupportedVersions.Sections)
+            foreach (var (secName, vers) in SupportedVersions.Sections)
             {
                 var s = file.Find(secName);
-                if (s is not null && s.DataVersion != ver)
-                    return Fail(CharacterStatus.Unsupported, $"Section '{secName}' has unsupported data version {s.DataVersion} (expected {ver}).", file);
+                if (s is not null && !vers.Contains(s.DataVersion))
+                    return Fail(CharacterStatus.Unsupported, $"Section '{secName}' has unsupported data version {s.DataVersion} (expected {string.Join(" or ", vers)}).", file);
             }
 
             var cd = CharacterData.Parse(file["character_data"].GetData());
