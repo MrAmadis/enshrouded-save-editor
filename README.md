@@ -54,7 +54,7 @@ Both map options worked in testing, but not every effect in the game has been ch
 **Requirements**
 - Windows 10 or 11, 64-bit. Nothing to install: .NET is built into the exe.
 - Microsoft Edge WebView2 Runtime. Windows 11 includes it, and most Windows 10 PCs already have it. If it's missing, the editor says so and opens Microsoft's download page.
-- Enshrouded 1.0 character saves (`characterN.ksd`), Steam or local. Tested on the game's Steam update of October 21, 2026. Early Access saves aren't supported.
+- Enshrouded 1.0 character saves (`characterN.ksd`), Steam or local. Tested on the game's Steam update of December 15, 2026; characters saved before the December update open too. Early Access saves aren't supported.
 
 **Steps**
 1. Download `EnshroudedSaveEditor-<version>.zip` from the [latest release](https://github.com/MrAmadis/enshrouded-save-editor/releases/latest) and unzip it anywhere.
@@ -107,7 +107,7 @@ The release exe is a self-contained single file:
 ```powershell
 dotnet publish src/EnshroudedSaveEditor.App -c Release -r win-x64 --self-contained `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:EnableCompressionInSingleFile=true -p:Version=1.0.0 -o artifacts/publish
+  -p:EnableCompressionInSingleFile=true -p:Version=1.0.1 -o artifacts/publish
 ```
 
 **Layout**
