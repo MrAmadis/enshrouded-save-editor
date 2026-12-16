@@ -15,14 +15,21 @@ public static class SupportedVersions
 {
     public const ushort Container = 2;
 
-    public static IReadOnlyDictionary<string, uint> Sections { get; } = new Dictionary<string, uint>
+    /// <summary>
+    /// The data versions each section is read in. The game update of December 2026 (build 1321983) moved
+    /// <c>character_data</c> from 3 to 4 and <c>player_character</c> from 5 to 6; a character keeps the old versions
+    /// until the updated game saves it.
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<uint>> Sections { get; } = new Dictionary<string, IReadOnlyList<uint>>
     {
-        ["character_data"] = 3,
-        ["player_character"] = 5,
-        ["player_knowledge"] = 100,
-        ["voiceover"] = 1,
-        ["fogofwar"] = 1,
+        ["character_data"] = [3, 4],
+        ["player_character"] = [5, 6],
+        ["player_knowledge"] = [100],
+        ["voiceover"] = [1],
+        ["fogofwar"] = [1],
     };
+
+    public static string Expected(IReadOnlyList<uint> versions) => string.Join(" or ", versions);
 }
 
 /// <summary>Finds and summarises character saves. Strictly read-only.</summary>
@@ -127,15 +134,17 @@ public sealed partial class SaveLocator
                 }
                 if (!s.ChecksumValid) return Fail(CharacterStatus.Damaged, $"Checksum mismatch in section '{secName}'.", file);
             }
-            foreach (var (secName, ver) in SupportedVersions.Sections)
+            foreach (var (secName, versions) in SupportedVersions.Sections)
             {
                 var s = file.Find(secName);
-                if (s is not null && s.DataVersion != ver)
-                    return Fail(CharacterStatus.Unsupported, $"Section '{secName}' has unsupported data version {s.DataVersion} (expected {ver}).", file);
+                if (s is not null && !versions.Contains(s.DataVersion))
+                    return Fail(CharacterStatus.Unsupported,
+                        $"Section '{secName}' has unsupported data version {s.DataVersion} (expected {SupportedVersions.Expected(versions)}).", file);
             }
 
             var cd = CharacterData.Parse(file["character_data"].GetData());
-            var pc = PlayerCharacter.Parse(file["player_character"].GetData(), _ => false);
+            var pcSection = file["player_character"];
+            var pc = PlayerCharacter.Parse(pcSection.GetData(), _ => false, pcSection.DataVersion);
             return new CharacterInfo(path, fileName, cd.SlotIndex, cd.Name, (int)pc.Level, pc.Xp,
                 file.Revision, file.SavedAt, CharacterStatus.Ok, null);
         }

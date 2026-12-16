@@ -60,7 +60,7 @@ public class InventoryEditorTests : IDisposable
     static ItemRef Extra(byte slot) => new(ContainerKind.Extra, slot);
 
     /// <summary>What the session would write, read back.</summary>
-    static PlayerCharacter Reparsed(SaveSession s) => PlayerCharacter.Parse(s.Player.ToBytes(), IsItem);
+    static PlayerCharacter Reparsed(SaveSession s) => PlayerCharacter.Parse(s.Player.ToBytes(), IsItem, 5);
 
     static List<ItemRecord> Records(PlayerCharacter pc, ContainerKind k) => pc.Container(k)!.Records;
 
@@ -269,7 +269,7 @@ public class InventoryEditorTests : IDisposable
         Assert.Equal(250, e.At(Inv(0))!.Count);
 
         var bytes = s.Player.ToBytes();
-        var re = PlayerCharacter.Parse(bytes, IsItem);
+        var re = PlayerCharacter.Parse(bytes, IsItem, 5);
         Assert.Equal(InventoryStatus.Full, re.InventoryStatus);
         var inv = Records(re, ContainerKind.Inventory);
         Assert.Equal(22, inv.Count);
@@ -345,7 +345,7 @@ public class InventoryEditorTests : IDisposable
         Assert.Equal("No room in the backpack", Rejected(() => e.Add(Item(CopperOre), 1, null, null, null)).Message);
         Assert.Equal(40, s.ChangeCount);
         Assert.Equal(before, s.Player.ToBytes());
-        var re = PlayerCharacter.Parse(before, IsItem);
+        var re = PlayerCharacter.Parse(before, IsItem, 5);
         Assert.Equal(InventoryStatus.Full, re.InventoryStatus);
         Assert.Equal(Enumerable.Range(0, 40), Records(re, ContainerKind.Inventory).Select(r => (int)r.Slot));
         Assert.DoesNotContain(Records(re, ContainerKind.Inventory), r => r.IsGhost);
@@ -735,7 +735,7 @@ public class InventoryEditorTests : IDisposable
         Assert.Equal(3, s.ChangeCount);
         Assert.Equal(before, s.Player.ToBytes());
 
-        var inv = Records(PlayerCharacter.Parse(before, IsItem), ContainerKind.Inventory);
+        var inv = Records(PlayerCharacter.Parse(before, IsItem, 5), ContainerKind.Inventory);
         Assert.Equal(500, inv.Single(r => r.Slot == 30).Count);
         Assert.Equal((byte)30, inv.Single(r => r.Slot == 16).Level);
     }

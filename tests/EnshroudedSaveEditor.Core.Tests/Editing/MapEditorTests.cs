@@ -134,7 +134,7 @@ public class MapEditorTests : IDisposable
     [Fact]
     public void ClearFog_rejects_a_read_only_save()
     {
-        File.WriteAllBytes(P, Fixtures.PatchBlock(File.ReadAllBytes(P), "player_character", b => b[10] = 6));
+        File.WriteAllBytes(P, Fixtures.PatchBlock(File.ReadAllBytes(P), "player_character", b => b[10] = 7));
         var s = Open(P);
         Assert.True(s.ReadOnly);
 

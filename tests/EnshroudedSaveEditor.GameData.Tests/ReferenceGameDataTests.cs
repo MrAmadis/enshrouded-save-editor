@@ -89,7 +89,7 @@ public class ReferenceGameDataTests
         {
             var ksd = KsdFile.Parse(Fixtures.Read(file));
             var knowledge = Knowledge(ksd);
-            var pc = PlayerCharacter.Parse(ksd["player_character"].GetData(), id => g.Items.Find(id) is not null);
+            var pc = PlayerCharacter.Parse(ksd["player_character"].GetData(), id => g.Items.Find(id) is not null, ksd["player_character"].DataVersion);
             Assert.All(pc.Skills, s => Assert.NotNull(g.Tree.Find(s.NodeId)));
             foreach (var id in pc.Containers.SelectMany(c => c.Records).Select(r => r.ItemId))
             {

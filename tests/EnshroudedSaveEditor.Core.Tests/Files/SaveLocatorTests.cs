@@ -30,13 +30,34 @@ public class SaveLocatorTests : IDisposable
         Assert.All(list.Where(c => c != bad), c => Assert.Equal(CharacterStatus.Ok, c.Status));
     }
 
-    [Fact]
-    public void Unknown_data_version_is_unsupported()
+    [Theory]
+    [InlineData("character_data", 2)]
+    [InlineData("character_data", 5)]
+    [InlineData("player_character", 4)]
+    [InlineData("player_character", 7)]
+    public void Unknown_data_version_is_unsupported(string section, byte version)
     {
         var p = Path.Combine(_tmp, "character1.ksd");
-        File.WriteAllBytes(p, Fixtures.PatchBlock(File.ReadAllBytes(p), "player_character", b => b[10] = 6));
+        File.WriteAllBytes(p, Fixtures.PatchBlock(File.ReadAllBytes(p), section, b => b[10] = version));
         var c = new SaveLocator().Scan(_tmp).Single(x => x.FileName == "character1.ksd");
         Assert.Equal(CharacterStatus.Unsupported, c.Status);
+        Assert.Contains($"version {version}", c.StatusMessage);
+    }
+
+    // The game update of December 2026 writes character_data 4 and player_character 6. The bug report: "the tool only
+    // works for character with data version 3 not 4".
+    [Fact]
+    public void Updated_game_save_is_listed_ok()
+    {
+        var dir = Fixtures.CopyV6ToTemp();
+        try
+        {
+            var c = Assert.Single(new SaveLocator().Scan(dir));
+            Assert.Equal(CharacterStatus.Ok, c.Status);
+            Assert.Null(c.StatusMessage);
+            Assert.Equal(("Amadis", 2, 20, 4336u), (c.Name, c.SlotIndex, c.Level, c.Xp));
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
     }
 
     [Fact]

@@ -220,7 +220,7 @@ public sealed class CharacterTabTests : IDisposable
     public void Read_only_session_disables_every_control()
     {
         File.WriteAllBytes(Path.Combine(_root, "character2.ksd"),
-            Fixtures.PatchBlock(File.ReadAllBytes(Path.Combine(_root, "character2.ksd")), "player_character", b => b[10] = 6));
+            Fixtures.PatchBlock(File.ReadAllBytes(Path.Combine(_root, "character2.ksd")), "player_character", b => b[10] = 7));
         Start();
         var cut = _ctx.Render<CharacterTab>();
 

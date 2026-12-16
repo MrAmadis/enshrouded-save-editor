@@ -50,7 +50,7 @@ internal sealed record InventoryScan(InventoryStatus Status, IReadOnlyList<ItemC
 
 /// <summary>
 /// Locates the item containers after the skill list (layout in docs/research/player-character.md).
-/// First tries the strict layout, which must account for every byte up to a fixed 22-byte tail; only that
+/// First tries the strict layout, which must account for every byte up to a tail of fixed length; only that
 /// gives <see cref="InventoryStatus.Full"/>. Otherwise falls back to the search from Kimikozi's lib/pc.js
 /// (MIT; see THIRD_PARTY.md), which gives at most <see cref="InventoryStatus.InPlaceOnly"/>.
 /// </summary>
@@ -73,12 +73,17 @@ internal static class InventoryScanner
     const int InventoryHeader = 4;          // [u8 5][u8 n2][u8 ?][u8 n3]
     const byte InventoryHeaderMarker = 0x05;
     static readonly byte[] TailStart = { 0x02, 0x00, 0x03, 0x00 };
-    const int TailLength = 22;
+
+    /// <summary>
+    /// The closing tail's length by <c>player_character</c> data version: 22 bytes in version 5. Version 6 (the game
+    /// update of December 2026) has 8 more bytes after the tail's byte 4. Any other version has no strict layout.
+    /// </summary>
+    static int? TailLength(uint dataVersion) => dataVersion switch { 5 => 22, 6 => 30, _ => null };
 
     static readonly Func<uint, bool> AnyId = static _ => true;
 
-    public static InventoryScan Scan(byte[] data, int statusAt, Func<uint, bool> isItem) =>
-        Strict(data, statusAt) ?? Fallback(data, statusAt, isItem);
+    public static InventoryScan Scan(byte[] data, int statusAt, Func<uint, bool> isItem, uint dataVersion) =>
+        (TailLength(dataVersion) is { } tail ? Strict(data, statusAt, tail) : null) ?? Fallback(data, statusAt, isItem);
 
     /// <summary>The offset just past the status list, or null when an entry has an unknown field bit.</summary>
     static int? StatusEnd(byte[] d, int statusAt)
@@ -105,10 +110,10 @@ internal static class InventoryScanner
     /// <summary>
     /// Status list; the Equipped header <c>[u32 field mask]</c> (see <see cref="EquippedHeader"/>), one record per set
     /// bit 0–15 with slot bytes 0…n−1, then one u16 per set bit 16–18; the inventory header <c>[u8 5][u8 n2][u8][u8 n3]</c>;
-    /// n2 Inventory and n3 Extra records; a 22-byte tail starting <c>02 00 03 00</c> that ends the data. Item ids
-    /// aren't checked: the layout itself is the check.
+    /// n2 Inventory and n3 Extra records; a tail of <paramref name="tailLength"/> bytes starting <c>02 00 03 00</c> that
+    /// ends the data. Item ids aren't checked: the layout itself is the check.
     /// </summary>
-    static InventoryScan? Strict(byte[] d, int statusAt)
+    static InventoryScan? Strict(byte[] d, int statusAt, int tailLength)
     {
         if (StatusEnd(d, statusAt) is not { } p || p > d.Length - EquippedHeader) return null;
         var mask = BinaryPrimitives.ReadUInt32LittleEndian(d.AsSpan(p));
@@ -125,7 +130,7 @@ internal static class InventoryScanner
         p = header + InventoryHeader;
         if (ReadCount(d, ref p, d[header + 1], AnyId) is not { } inventory) return null;
         if (ReadCount(d, ref p, d[header + 3], AnyId) is not { } extra) return null;
-        if (d.Length - p != TailLength || !d.AsSpan(p, TailStart.Length).SequenceEqual(TailStart)) return null;
+        if (d.Length - p != tailLength || !d.AsSpan(p, TailStart.Length).SequenceEqual(TailStart)) return null;
 
         var eq = new ItemContainer(ContainerKind.Equipped, equipped);
         var inv = new ItemContainer(ContainerKind.Inventory, inventory);

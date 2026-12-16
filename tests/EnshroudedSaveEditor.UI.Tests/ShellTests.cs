@@ -314,7 +314,7 @@ public sealed class ShellTests : IDisposable
     [Fact]
     public void ReadOnly_session_shows_reason_and_no_save()
     {
-        File.WriteAllBytes(C(2), Fixtures.PatchBlock(File.ReadAllBytes(C(2)), "player_character", b => b[10] = 6));
+        File.WriteAllBytes(C(2), Fixtures.PatchBlock(File.ReadAllBytes(C(2)), "player_character", b => b[10] = 7));
         var editor = Start();
         editor.Open(C(2));
         var cut = _ctx.Render<Editor>();

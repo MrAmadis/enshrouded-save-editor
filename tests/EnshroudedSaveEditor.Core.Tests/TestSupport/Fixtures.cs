@@ -40,6 +40,24 @@ public static class Fixtures
 
     public static byte[] Read(string fileName) => File.ReadAllBytes(Path.Combine(RealRemote, fileName));
 
+    /// <summary>
+    /// The owner's character2.ksd as the updated game wrote it on 2026-12-14 (game build 1321983): <c>character_data</c>
+    /// version 4 and <c>player_character</c> version 6. Git-ignored like the other real saves; skips when missing.
+    /// </summary>
+    public static string RealRemoteV6 => Existing(Path.Combine(RepoRoot, "tests", "fixtures", "real", "remote-v6"));
+
+    public static byte[] ReadV6(string fileName) => File.ReadAllBytes(Path.Combine(RealRemoteV6, fileName));
+
+    /// <summary>Copies the updated-game fixtures (<see cref="RealRemoteV6"/>) to a fresh temp folder.</summary>
+    public static string CopyV6ToTemp()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "enshrouded-tests-v6-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        foreach (var f in Directory.GetFiles(RealRemoteV6))
+            File.Copy(f, Path.Combine(dir, Path.GetFileName(f)));
+        return dir;
+    }
+
     static string ExperimentsRoot => Path.Combine(RepoRoot, "tests", "fixtures", "experiments");
 
     /// <summary>Stands in for the capture list when the git-ignored experiments folder is missing.</summary>

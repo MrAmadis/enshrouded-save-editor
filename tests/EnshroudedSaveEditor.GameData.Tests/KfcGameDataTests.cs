@@ -131,7 +131,7 @@ public sealed class KfcGameDataTests(InstallDataFixture fixture) : IClassFixture
         foreach (var file in new[] { "character0.ksd", "character1.ksd", "character2.ksd" })
         {
             var ksd = KsdFile.Parse(Fixtures.Read(file));
-            var pc = PlayerCharacter.Parse(ksd["player_character"].GetData(), id => g.Items.Find(id) is not null);
+            var pc = PlayerCharacter.Parse(ksd["player_character"].GetData(), id => g.Items.Find(id) is not null, ksd["player_character"].DataVersion);
             Assert.All(pc.Skills, s => Assert.NotNull(g.Tree.Find(s.NodeId)));
             foreach (var id in pc.Containers.SelectMany(c => c.Records).Select(r => r.ItemId))
                 if (g.Items.Find(id) is null) missing.Add(id);

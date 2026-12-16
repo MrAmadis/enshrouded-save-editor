@@ -64,7 +64,7 @@ public sealed class SaveSession
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var character = CharacterData.Parse(snapshot.Character);
-        var player = PlayerCharacter.Parse(snapshot.Player, _isItem);
+        var player = PlayerCharacter.Parse(snapshot.Player, _isItem, Player.DataVersion);
         var knowledge = PlayerKnowledge.Parse(snapshot.Knowledge);
         if (player.InventoryStatus != Player.InventoryStatus || !player.ToBytes().AsSpan().SequenceEqual(snapshot.Player))
             throw new KsdFormatException("The snapshot doesn't read back as it was taken.");
@@ -91,8 +91,8 @@ public sealed class SaveSession
         foreach (var s in file.Sections)
         {
             if (!s.ChecksumValid) problems.Add($"checksum mismatch in '{s.Name}'");
-            if (SupportedVersions.Sections.TryGetValue(s.Name, out var v) && s.DataVersion != v)
-                problems.Add($"unsupported data version {s.DataVersion} in '{s.Name}'");
+            if (SupportedVersions.Sections.TryGetValue(s.Name, out var versions) && !versions.Contains(s.DataVersion))
+                problems.Add($"unsupported data version {s.DataVersion} in '{s.Name}' (expected {SupportedVersions.Expected(versions)})");
         }
 
         var cd = file.Find(CharacterSection) ?? throw new KsdFormatException("The save has no character_data section.");
@@ -102,7 +102,7 @@ public sealed class SaveSession
         var cdBytes = cd.GetData();
         var pcBytes = pc.GetData();
         var character = CharacterData.Parse(cdBytes);
-        var player = PlayerCharacter.Parse(pcBytes, isItem);
+        var player = PlayerCharacter.Parse(pcBytes, isItem, pc.DataVersion);
         var knBytes = kn?.GetData();
         var knowledge = PlayerKnowledge.Parse(knBytes ?? [100, 0, 0, 0, 0, 0, 0, 0]);
         var fogBytes = file.Find(FogSection)?.GetData();

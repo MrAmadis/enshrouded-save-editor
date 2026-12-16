@@ -28,6 +28,24 @@ public class CharacterDataTests
         Assert.Equal(raw.Length + 9, cd.ToBytes().Length);
     }
 
+    // Version 4 (the game update of December 2026) keeps the slot, tag, name and GUID where they were: only the rest,
+    // kept as read, gained a byte at its end.
+    [Fact]
+    public void CharacterData_version_4_reads_renames_and_round_trips()
+    {
+        var k = KsdFile.Parse(Fixtures.ReadV6("character2.ksd"));
+        Assert.Equal(4u, k["character_data"].DataVersion);
+        var raw = k["character_data"].GetData();
+        var cd = CharacterData.Parse(raw);
+        Assert.Equal(("Amadis", 2), (cd.Name, (int)cd.SlotIndex));
+        Assert.Equal(k.Guid, cd.Guid);
+        Assert.Equal(raw, cd.ToBytes());
+
+        var renamed = cd.With(name: "Amadis the Bold").ToBytes();
+        Assert.Equal("Amadis the Bold", CharacterData.Parse(renamed).Name);
+        Assert.Equal(raw.AsSpan(9 + 6).ToArray(), renamed.AsSpan(9 + 15).ToArray());    // GUID and rest as they were
+    }
+
     [Fact]
     public void CharacterData_rejects_truncated_record()
     {

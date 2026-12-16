@@ -30,7 +30,7 @@ Offsets are into the decompressed `player_character` payload. `S` is the offset 
 | Inventory header | 4 | `[u8 05][u8 n2][u8 x][u8 n3]` [55/55]. x is unknown (§4). |
 | Inventory records | n2 records | Slots strictly increase, with gaps [13/13]. |
 | Extra records | n3 records | Slots restart (character0: slot 2; character1: slot 0) [13/13]. |
-| Tail | 22, to the end | Starts `02 00 03 00` [13/13]. The rest: byte 4 varies (`00`, `07`, `0b`, `0f`). Bytes 10–17 are `92 eb f3 77 4f e0 03 f3` on character2 copies and zero on character0/1. Everything else is zero. |
+| Tail | 22, to the end (30 in data version 6) | Starts `02 00 03 00` [13/13]. The rest: byte 4 varies (`00`, `07`, `0b`, `0f`). Bytes 10–17 are `92 eb f3 77 4f e0 03 f3` on character2 copies and zero on character0/1. Everything else is zero. **Version 6** (game update of December 2026) has 8 more bytes after byte 4: `16 c0 35 af bf ff ff ff` on character2 saved 2026-12-14, a negative i64. The u32s after them (`a6 62 f8 4a`, `cc 46 e5 99`, `4f e0 03 f3`) also appear in the id lists of `character_data`. |
 
 **No scanning is needed.** Every byte from the status count to the end is accounted for. The status list is parsed by its field masks, the Equipped records and u16 fields come from the Equipped mask, and the Inventory/Extra counts are n2/n3. The 22-byte tail must end the data exactly, which anchors the whole parse.
 
@@ -70,7 +70,7 @@ Kimikozi treats status entries as "usually 27 bytes" and scans past longer ones.
 | 3 | 1 | `07` every time |
 | 4 | 8 | a negative i64 (e.g. `0a f6 44 d7 37 fd ff ff`) |
 
-Bits 0 and 5–15 have never been seen, so their sizes are unknown. An entry using one makes the strict parse fail (§3). The 2/3 split is a **[guess]**: masks `0c` and `0e` fix the total for bits 2+3 at 5 bytes, but no entry has only one of them. The order f32-then-u8 is the natural reading.
+Bits 0 and 5–15 have never been seen, so their sizes are unknown. An entry using one makes the strict parse fail (§3). The 2/3 split was a **[guess]**: masks `0c` and `0e` fix the total for bits 2+3 at 5 bytes, but no entry had only one of them. **Confirmed (2026-12-16):** the version 6 character2 has entry `0c3b5440` with mask `04` alone, and it is 26 bytes (22 + the f32 `00 00 80 3f`); the strict parse accounts for every byte after it.
 
 | Effect id | Mask | Length | Seen in |
 |---|---|---|---|
@@ -135,7 +135,7 @@ So the reference data is incomplete; the records are real. Requiring `isItem` he
   In "Test Slots" (a character2 copy), the game showed a "Q" marker on Inventory slot 14, which is bit 16's value there. So these may be references to Inventory slots **[guess]**. Bit 16 cleared in the same 30 seconds as the shield and the hook came off, while slot 0 still held the bow. Re-equipping the hook and taking off seven armour and ring pieces left byte 2 unchanged. When the game sets or clears these bits is still open. Every capture (2026-10-27): byte 2 changed only in the autosave where the shield and hook came off, and numbers pointing at empty slots are common, so the editor's equip and unequip keep bits 16–18 and their u16s as read (docs/research/in-game-findings.md).
 - **Inventory header x:** `01` (character0, backups 5–9) or `02` (character1, character2, backups 0–4, all of Test Skills). It isn't n3, and it isn't the backpack: Tiny Backpack in backups 5–9 and Small elsewhere, yet character0 has a Small Backpack with x = 1. Unknown.
 - **Inventory slots: confirmed (session A).** 0–15 are backpack rows 1–2, 16–23 action bar row 1 (keys 1–8), 24–31 action bar row 2, and 32–39 backpack row 3. Extra 0… are the backpack-extension rows, 8 × the equipped backpack's rows (`InventoryLayout`).
-- **Tail** (22 bytes): meaning unknown. It is preserved, and its first four bytes anchor the parse.
+- **Tail** (22 bytes; 30 in data version 6): meaning unknown. It is preserved, and its first four bytes and its version's length anchor the parse.
 - **Status field meanings**, A/B: unknown, preserved.
 - **Transmog (bit 3)** is unverified here, because no record uses it. The size comes from Kimikozi.
 
