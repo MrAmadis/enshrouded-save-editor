@@ -114,11 +114,15 @@ Little-endian throughout.
 
 | Name | Type | Data version | Raw size (c0 / c1 / c2) |
 |---|---|---|---|
-| `character_data` | 10 | 3 | 69 / 133 / 117 |
-| `player_character` | 9 | 5 | 498 / 786 / 706 |
+| `character_data` | 10 | 3 (4 since Dec 2026) | 69 / 133 / 117 |
+| `player_character` | 9 | 5 (6 since Dec 2026) | 498 / 786 / 706 |
 | `voiceover` (character2 only, stored) | 20 | 1 | 388 |
 | `player_knowledge` | 15 | 100 | 8,760 / 15,992 / 7,272 |
 | `fogofwar` | 16 | 1 | 1,638,413 |
+
+- **Game update of December 2026** (build 1321983): the game writes `character_data` 4 and `player_character` 6 when it saves a character; one it hasn't loaded since keeps 3 and 5. Both pairs are supported. Found on the owner's character2, saved 2026-12-14, against a backup of it from 2026-11-04:
+  - `character_data` 4 gained one byte at the end of the rest (`00` here). The slot, tag, name and GUID are where they were.
+  - `player_character` 6 reads as 5 up to the closing tail, which grew from 22 to 30 bytes: 8 bytes after the tail's byte 4 (`16 c0 35 af bf ff ff ff` here, a negative i64 like the status entries' bit-4 field). The tail stays opaque, and its length now comes from the data version.
 
 - **Writer requirements:**
   - Copy unchanged blocks byte-for-byte.

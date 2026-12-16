@@ -100,8 +100,8 @@ public class SaveSessionTests : IDisposable
     [Fact]
     public void Unsupported_data_version_opens_read_only_or_throws_format_error()
     {
-        // Version byte 6 on player_character: either still parseable (read-only) or a clear KsdFormatException.
-        File.WriteAllBytes(P, Fixtures.PatchBlock(File.ReadAllBytes(P), "player_character", b => b[10] = 6));
+        // Version byte 7 on player_character: either still parseable (read-only) or a clear KsdFormatException.
+        File.WriteAllBytes(P, Fixtures.PatchBlock(File.ReadAllBytes(P), "player_character", b => b[10] = 7));
         var before = File.ReadAllBytes(P);
         try
         {
@@ -112,6 +112,55 @@ public class SaveSessionTests : IDisposable
         }
         catch (KsdFormatException) { }
         Assert.Equal(before, File.ReadAllBytes(P));
+    }
+
+    // character_data 4 and player_character 6, as the game writes them since its update of December 2026.
+    [Fact]
+    public void Updated_game_save_opens_writable_with_full_inventory()
+    {
+        var dir = Fixtures.CopyV6ToTemp();
+        try
+        {
+            var s = SaveSession.Open(Path.Combine(dir, "character2.ksd"), Fixtures.ItemIds().Contains);
+            Assert.False(s.ReadOnly, s.ReadOnlyReason);
+            Assert.Equal(("Amadis", 20u, 4336u, 55), (s.Character.Name, s.Player.Level, s.Player.Xp, s.Player.Skills.Count));
+            Assert.Equal(InventoryStatus.Full, s.Player.InventoryStatus);
+            Assert.Equal([11, 19, 0], s.Player.Containers.Select(c => c.Records.Count));
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Fact]
+    public void Updated_game_save_keeps_its_versions_through_undo_and_save()
+    {
+        var dir = Fixtures.CopyV6ToTemp();
+        try
+        {
+            var p = Path.Combine(dir, "character2.ksd");
+            var orig = KsdFile.Parse(File.ReadAllBytes(p));
+            var s = SaveSession.Open(p, Fixtures.ItemIds().Contains);
+            var before = s.Snapshot();
+
+            s.Character = s.Character.With(name: "Amadis the Bold");
+            s.Player.Level = 21;
+            s.Player.Container(ContainerKind.Inventory)!.Records.RemoveAt(0);
+            s.MarkChanged();
+            var edited = s.Snapshot();
+            s.Restore(before);
+            Assert.Equal(orig["player_character"].GetData(), s.Player.ToBytes());
+            s.Restore(edited);
+            Assert.Equal(SaveResult.Saved, s.Save(Backups, new FakeProbe()));
+
+            var after = KsdFile.Parse(File.ReadAllBytes(p));
+            Assert.All(after.Sections, x => Assert.True(x.ChecksumValid, x.Name));
+            Assert.Equal(orig.Sections.Select(x => (x.Name, x.DataVersion)), after.Sections.Select(x => (x.Name, x.DataVersion)));
+            var reopened = SaveSession.Open(p, Fixtures.ItemIds().Contains);
+            Assert.False(reopened.ReadOnly, reopened.ReadOnlyReason);
+            Assert.Equal(("Amadis the Bold", 21u), (reopened.Character.Name, reopened.Player.Level));
+            Assert.Equal(InventoryStatus.Full, reopened.Player.InventoryStatus);
+            Assert.Equal(18, reopened.Player.Container(ContainerKind.Inventory)!.Records.Count);
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
     }
 
     [Fact]

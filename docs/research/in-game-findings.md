@@ -211,6 +211,24 @@ What this settles:
 - So the byte 2 change seen in session A (bit 16 cleared as the shield and hook came off in the game) wasn't the shield
   coming off by itself; what the game uses those bits for is still unknown, and the editor still keeps them as read.
 
+## Game update: `character_data` 4, `player_character` 6 — 2026-12-16
+
+A player reported on Nexus (2026-12-15) that the editor refused current saves: "only works for character with data
+version 3 not 4". The game update of December 2026 writes `character_data` 4 and `player_character` 6 (spec §6.2). The
+editor now reads both pairs, the `player_character` tail being 30 bytes in version 6.
+
+"Test V6" (`default\character5.ksd`, local): a Lab copy of the owner's Steam character2 as the updated game saved it on
+2026-12-14 (build 1321983). The owner edited it with the fixed editor, loaded it in the game (build 1326332, the patch
+of 2026-12-15) and let it autosave.
+
+Owner: "works as expected". The file afterwards: revision 3920 → 3922 (the editor's save, then the game's), level 22
+as edited, still `character_data` 4 and `player_character` 6, every checksum valid, and the editor reads the game's
+save back with the inventory `Full`.
+
+What this settles:
+- **The game accepts the editor's writes in the new versions**, and the patch of 2026-12-15 still writes 4 and 6.
+- **A second version 6 record**, written by the newer build, fits the 30-byte tail.
+
 ## Still open
 
 - ~~The in-game name box limit~~: 15 characters (owner, above).

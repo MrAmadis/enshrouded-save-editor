@@ -105,9 +105,9 @@ public class InventoryLayoutTests
     }
 
     static IEnumerable<PlayerCharacter> GameWritten(string name) => name.Contains('/')
-        ? [PlayerCharacter.Parse(KsdFile.Parse(Fixtures.ReadCapture(name))["player_character"].GetData(), Fixtures.ItemIds().Contains)]
+        ? [PlayerCharacter.Parse(KsdFile.Parse(Fixtures.ReadCapture(name))["player_character"].GetData(), Fixtures.ItemIds().Contains, 5)]
         : [PlayerCharacter.Parse(KsdFile.Parse(name.Contains(".backup-")
-            ? File.ReadAllBytes(Path.Combine(Fixtures.RealBackup, name)) : Fixtures.Read(name))["player_character"].GetData(), Fixtures.ItemIds().Contains)];
+            ? File.ReadAllBytes(Path.Combine(Fixtures.RealBackup, name)) : Fixtures.Read(name))["player_character"].GetData(), Fixtures.ItemIds().Contains, 5)];
 
     public static TheoryData<string> SavesWithEquippedRecords()
     {

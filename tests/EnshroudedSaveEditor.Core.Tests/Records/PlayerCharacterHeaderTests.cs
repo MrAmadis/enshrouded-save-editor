@@ -12,7 +12,7 @@ public class PlayerCharacterHeaderTests
     public void Header_level_xp_skills(string file, uint level, uint xp, int skills)
     {
         var raw = Raw(file);
-        var pc = PlayerCharacter.Parse(raw, _ => true);
+        var pc = PlayerCharacter.Parse(raw, _ => true, 5);
         Assert.Equal(level, pc.Level);
         Assert.Equal(xp, pc.Xp);
         Assert.Equal(skills, pc.Skills.Count);
@@ -22,7 +22,7 @@ public class PlayerCharacterHeaderTests
     [Fact]
     public void Character2_has_15_rank0_entries()
     {
-        var pc = PlayerCharacter.Parse(Raw("character2.ksd"), _ => true);
+        var pc = PlayerCharacter.Parse(Raw("character2.ksd"), _ => true, 5);
         Assert.Equal(15, pc.Skills.Count(s => s.Rank == 0));
         Assert.Equal(15, pc.Skills.Count(s => s.Rank >= 1));
     }
@@ -30,10 +30,10 @@ public class PlayerCharacterHeaderTests
     [Fact]
     public void Skill_list_can_shrink_and_grow()
     {
-        var pc = PlayerCharacter.Parse(Raw("character2.ksd"), _ => true);
+        var pc = PlayerCharacter.Parse(Raw("character2.ksd"), _ => true, 5);
         pc.Skills.RemoveRange(0, 3);
         pc.Skills.Add(new SkillEntry(4242, 3));
-        var re = PlayerCharacter.Parse(pc.ToBytes(), _ => true);
+        var re = PlayerCharacter.Parse(pc.ToBytes(), _ => true, 5);
         Assert.Equal(pc.Skills, re.Skills);
         Assert.Equal(28, re.Skills.Count);
         Assert.Equal(7u, re.Level);
@@ -45,6 +45,6 @@ public class PlayerCharacterHeaderTests
     {
         var raw = Raw("character2.ksd");
         BinaryPrimitives.WriteSingleLittleEndian(raw.AsSpan(38), 1e9f);
-        Assert.Throws<UnsupportedLayoutException>(() => PlayerCharacter.Parse(raw, _ => true));
+        Assert.Throws<UnsupportedLayoutException>(() => PlayerCharacter.Parse(raw, _ => true, 5));
     }
 }

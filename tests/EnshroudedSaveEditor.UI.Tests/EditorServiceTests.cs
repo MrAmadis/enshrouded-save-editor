@@ -914,7 +914,7 @@ public sealed class EditorServiceTests : IDisposable
     [Fact]
     public void ReadOnly_session_rejects_edits()
     {
-        File.WriteAllBytes(C(2), Fixtures.PatchBlock(File.ReadAllBytes(C(2)), "player_character", b => b[10] = 6));
+        File.WriteAllBytes(C(2), Fixtures.PatchBlock(File.ReadAllBytes(C(2)), "player_character", b => b[10] = 7));
         var before = File.ReadAllBytes(C(2));
         var e = Start();
 

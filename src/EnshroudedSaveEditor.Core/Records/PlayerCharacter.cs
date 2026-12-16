@@ -30,6 +30,9 @@ public sealed class PlayerCharacter
     public uint Xp { get; set; }
     public List<SkillEntry> Skills { get; }
 
+    /// <summary>The section's data version the record was read in; <see cref="ToBytes"/> writes the same layout.</summary>
+    public uint DataVersion { get; }
+
     public InventoryStatus InventoryStatus { get; }
 
     /// <summary>The located containers; empty when <see cref="InventoryStatus.NotFound"/>.</summary>
@@ -51,9 +54,9 @@ public sealed class PlayerCharacter
     public IReadOnlyList<int>? EquippedPositions =>
         EquippedMask is { } mask ? Enumerable.Range(0, 16).Where(bit => (mask >> bit & 1) != 0).ToArray() : null;
 
-    PlayerCharacter(byte[] prefix, uint level, uint xp, List<SkillEntry> skills, InventoryScan inventory)
+    PlayerCharacter(byte[] prefix, uint level, uint xp, List<SkillEntry> skills, uint dataVersion, InventoryScan inventory)
     {
-        _prefix = prefix; Level = level; Xp = xp; Skills = skills;
+        _prefix = prefix; Level = level; Xp = xp; Skills = skills; DataVersion = dataVersion;
         InventoryStatus = inventory.Status; Containers = inventory.Containers; _tail = inventory.Parts;
         _mask = inventory.Parts.OfType<MaskPart>().SingleOrDefault();
         _readMask = inventory.EquippedMask;
@@ -108,8 +111,10 @@ public sealed class PlayerCharacter
     /// <summary>
     /// Parses the record. <paramref name="isItem"/> vets records only when the strict layout isn't
     /// recognised and the fallback search runs; the strict layout keeps ids missing from the reference data.
+    /// <paramref name="dataVersion"/> is the section's data version: it sets the length of the closing tail, so only
+    /// a known version (5 or 6) can be read in the strict layout.
     /// </summary>
-    public static PlayerCharacter Parse(byte[] data, Func<uint, bool> isItem)
+    public static PlayerCharacter Parse(byte[] data, Func<uint, bool> isItem, uint dataVersion)
     {
         ArgumentNullException.ThrowIfNull(isItem);
         if (data.Length < LevelOffset + 16) throw new UnsupportedLayoutException("player_character is too short.");
@@ -136,8 +141,8 @@ public sealed class PlayerCharacter
         }
         var status = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(statusAt));
         if (status > 64) throw new UnsupportedLayoutException("Status list is out of range.");
-        return new PlayerCharacter(data.AsSpan(0, LevelOffset).ToArray(), level, xp, skills,
-            InventoryScanner.Scan(data, statusAt, isItem));
+        return new PlayerCharacter(data.AsSpan(0, LevelOffset).ToArray(), level, xp, skills, dataVersion,
+            InventoryScanner.Scan(data, statusAt, isItem, dataVersion));
     }
 
     /// <summary>

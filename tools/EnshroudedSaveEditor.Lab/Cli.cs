@@ -109,7 +109,7 @@ public static class Cli
         }
         if (ksd.Find("player_character") is { } pcs && (section is null or "player_character"))
         {
-            var pc = PlayerCharacter.Parse(pcs.GetData(), _ => false);
+            var pc = PlayerCharacter.Parse(pcs.GetData(), _ => false, pcs.DataVersion);
             o.WriteLine($"Level {pc.Level}  XP {pc.Xp}");
             o.WriteLine($"Skill entries: {pc.Skills.Count} ({pc.Skills.Count(s => s.Rank == 0)} at rank 0)");
             o.WriteLine($"Inventory status: {pc.InventoryStatus}");
@@ -138,8 +138,8 @@ public static class Cli
                 o.WriteLine($"Section {n}: changed ({sa.Block.Length} -> {sb.Block.Length} bytes)");
         }
         if (fa.Find("player_character") is not { } pa || fb.Find("player_character") is not { } pb) return;
-        var ca = PlayerCharacter.Parse(pa.GetData(), _ => false);
-        var cb = PlayerCharacter.Parse(pb.GetData(), _ => false);
+        var ca = PlayerCharacter.Parse(pa.GetData(), _ => false, pa.DataVersion);
+        var cb = PlayerCharacter.Parse(pb.GetData(), _ => false, pb.DataVersion);
         if (ca.Level != cb.Level) o.WriteLine($"Level: {ca.Level} -> {cb.Level}");
         if (ca.Xp != cb.Xp) o.WriteLine($"XP: {ca.Xp} -> {cb.Xp}");
         o.WriteLine($"Skill entries: {ca.Skills.Count} -> {cb.Skills.Count}");

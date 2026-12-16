@@ -42,7 +42,7 @@ public class ExperimentsTests : IDisposable
         Assert.All(f.Sections, s => Assert.True(s.ChecksumValid));
         var data = ReferenceGameData.Load();
         return (CharacterData.Parse(f["character_data"].GetData()),
-            PlayerCharacter.Parse(f["player_character"].GetData(), id => data.Items.Find(id) is not null), f);
+            PlayerCharacter.Parse(f["player_character"].GetData(), id => data.Items.Find(id) is not null, f["player_character"].DataVersion), f);
     }
 
     Dictionary<string, string> RunAll(out StringWriter output)

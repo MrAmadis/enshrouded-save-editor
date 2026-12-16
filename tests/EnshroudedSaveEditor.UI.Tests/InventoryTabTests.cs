@@ -462,7 +462,7 @@ public sealed class InventoryTabTests : IDisposable
     [Fact]
     public void Read_only_session_disables_every_control()
     {
-        File.WriteAllBytes(C(2), Fixtures.PatchBlock(File.ReadAllBytes(C(2)), "player_character", b => b[10] = 6));
+        File.WriteAllBytes(C(2), Fixtures.PatchBlock(File.ReadAllBytes(C(2)), "player_character", b => b[10] = 7));
         var editor = Start();
         Assert.True(editor.Current.ReadOnly);
         var cut = _ctx.Render<InventoryTab>();
