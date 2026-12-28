@@ -332,9 +332,19 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
     {
         var inventory = Inventory(s);
         var rec = inventory.At(r);
-        var old = (Rarity)(rec?.Rarity?.Rarity ?? 0);
+        var old = rec?.Rarity ?? default;
         inventory.SetRarity(r, rarity);
-        return ChangeLog.ItemRarity(ItemName(rec!.ItemId), old, rarity);
+        return ChangeLog.ItemRarity(ItemName(rec!.ItemId), (Rarity)old.Rarity, rarity, old.Extra, rec.Rarity!.Value.Extra);
+    });
+
+    /// <summary>Sets how many enhancements an item has; its level follows (<see cref="InventoryEditor.SetEnhancements"/>).</summary>
+    public SessionView SetEnhancements(ItemRef r, int enhancements) => Edit(s =>
+    {
+        var inventory = Inventory(s);
+        var rec = inventory.At(r);
+        var old = rec?.Rarity?.Extra ?? 0;
+        inventory.SetEnhancements(r, enhancements);
+        return ChangeLog.Enhancements(ItemName(rec!.ItemId), old, enhancements);
     });
 
     public SessionView SetDurability(ItemRef r, uint current, uint max) => Edit(s =>
@@ -428,7 +438,7 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
     }
 
     /// <summary>
-    /// The item without a level or rarity its record would have no field for: the fields follow the records in the save,
+    /// The item without a level, rarity or enhancements its record would have no field for: the fields follow the records in the save,
     /// so an item added just before can change them (<see cref="NewItemFields.Create"/>).
     /// </summary>
     private NewItem Fitting(SaveSession s, NewItem item)
@@ -436,7 +446,12 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
         if (Data.Items.Find(item.Id) is not { } info)
             return item;
         var rec = NewItemFields.Create(info, 0, 1, null, null, s.Player, Data.Items);
-        return item with { Level = rec.Level is null ? null : item.Level, Rarity = rec.Rarity is null ? null : item.Rarity };
+        return item with
+        {
+            Level = rec.Level is null ? null : item.Level,
+            Rarity = rec.Rarity is null ? null : item.Rarity,
+            Enhancements = rec.Rarity is null ? 0 : item.Enhancements,
+        };
     }
 
     private ItemRef Add(SaveSession s, NewItem item, ItemRef? target)
@@ -444,7 +459,7 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
         var info = Data.Items.Find(item.Id) ?? throw new EditRejectedException("Unknown item.");
         if (info.Category == ItemCategory.Customization)
             throw new EditRejectedException("Customization items can't be added.");
-        return Inventory(s).Add(info, item.Count, item.Level, item.Rarity, target);
+        return Inventory(s).Add(info, item.Count, item.Level, item.Rarity, target, item.Enhancements);
     }
 
     /// <summary>
@@ -468,7 +483,7 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
     {
         var (min, max) = InventoryLayout.LevelRange(i);
         return new CatalogEntryView(i.Id, i.Name, i.Category, SubCategory(i), i.BaseRarity, MaxStack(i), min, max, i.FixedLevel,
-            () => icons.ItemIcon(i.Id, i), i.InternalName);
+            () => icons.ItemIcon(i.Id, i), i.InternalName, r => InventoryLayout.MaxEnhancements(i, r), i.Perks);
     }
 
     /// <summary>
@@ -716,10 +731,12 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
         if (info?.Category == ItemCategory.Customization)
             return null;
         Rarity? own = rec.Rarity is { } r && Enum.IsDefined((Rarity)r.Rarity) ? (Rarity)r.Rarity : null;
-        (int Min, int Max)? levels = info is null ? null : InventoryLayout.LevelRange(info);
+        (int Min, int Max)? levels = info is null ? null : InventoryLayout.LevelRange(info, rec.Rarity?.Extra ?? 0);
+        var most = own is { } o ? InventoryLayout.MaxEnhancements(info, o) : 0;
         return new ItemView(
             rec.ItemId, info?.Name ?? UnknownItem(rec.ItemId), info?.Category, own ?? info?.BaseRarity, rec.Count, MaxStack(info),
             rec.Level, levels?.Min, levels?.Max, info?.FixedLevel ?? false, rec.Durability?.Current, rec.Durability?.Max,
-            info is not null, icons.ItemIcon(rec.ItemId, info), rec.Rarity is not null);
+            info is not null, icons.ItemIcon(rec.ItemId, info), rec.Rarity is not null,
+            rec.Rarity?.Extra ?? 0, most, most > 0 ? info!.Perks : []);
     }
 }

@@ -50,7 +50,21 @@ public class ReferenceGameDataTests
         ReferenceGameData.WriteItems(items, new DateOnly(2026, 12, 15), stream);
         using var json = System.Text.Json.JsonDocument.Parse(stream.ToArray());
         Assert.Equal("2026-12-15", json.RootElement.GetProperty("build").GetString());
-        Assert.Equal(items.All.OrderBy(i => i.Id), ReferenceGameData.ParseItems(json.RootElement).All);
+        var back = ReferenceGameData.ParseItems(json.RootElement).All;
+        Assert.Equal(ItemValues.Of(items.All.OrderBy(i => i.Id)), ItemValues.Of(back));
+    }
+
+    [Fact]
+    public void Gear_has_its_perks_named_with_values()
+    {
+        var gear = ReferenceGameData.Load().Items.All.Where(i => i.Category is ItemCategory.Weapons or ItemCategory.Equipment).ToList();
+        var perks = gear.SelectMany(i => i.Perks).Distinct().ToList();
+        Assert.All(perks, p => Assert.True(p.Name.Length > 0 && p.Name is not ("Heavy" or "Unknown perk") && !p.Name.StartsWith("Perk_"), p.ToString()));
+        Assert.Contains(new ItemPerk("Critical Strike Chance", "+4%", ""), perks);
+        Assert.Contains(new ItemPerk("Health on Hit", "+2", "Hits restore a set amount of Health"), perks);
+        Assert.Contains(new ItemPerk("Cutting Damage", "+10%", "Of the weapon's base damage"), perks);
+        Assert.Contains(new ItemPerk("Cutting Armor", "", "Raises this item's cutting armor"), perks);
+        Assert.All(gear, i => Assert.InRange(i.Perks.Count, 0, 5));
     }
 
     [Fact]

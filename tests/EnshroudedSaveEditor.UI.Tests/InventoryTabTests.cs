@@ -172,7 +172,7 @@ public sealed class InventoryTabTests : IDisposable
         Assert.Equal("Scorching Wand", cut.Find(".detail .name").TextContent.Trim());
         Assert.Empty(cut.FindAll(".detail .stack"));                       // gear doesn't stack
         Assert.Equal("11", cut.Find(".detail .level input").GetAttribute("value"));
-        Assert.Contains("levels 1–50", cut.Find(".detail .level").TextContent);
+        Assert.Contains("levels 6–55", cut.Find(".detail .level").TextContent);     // 1–50 plus its 5 enhancements
         Assert.Equal("Legendary", cut.Find(".detail .rarity select").GetAttribute("value"));
         var durability = cut.FindAll(".detail .durability input");
         Assert.Equal(["352", "363"], durability.Select(i => i.GetAttribute("value")));
@@ -186,19 +186,62 @@ public sealed class InventoryTabTests : IDisposable
         Assert.Equal(
         [
             "Scorching Wand level 11 → 12",
-            "Scorching Wand Legendary → Epic",
+            "Scorching Wand Legendary → Epic (enhancements 5 → 4)",
             "Scorching Wand durability 352/363 → 363/363",
             "Scorching Wand durability 363/363 → 300/300",
         ], editor.Current.Pending);
         Assert.Empty(cut.FindAll(".banner"));
-        cut.Find(".detail .level input").Change("51");
-        Assert.Contains("Enter a number from 1 to 50", cut.Find(".detail .level").TextContent);
-        cut.Find(".detail .level input").Change("50");
+        cut.Find(".detail .level input").Change("55");
+        Assert.Contains("Enter a number from 5 to 54", cut.Find(".detail .level").TextContent);
+        cut.Find(".detail .level input").Change("54");
         Assert.True(cut.Find(".detail .level button.plus").HasAttribute("disabled"));
-        Assert.Equal(50, ItemAt(editor.Current, Inv(16))!.Level);
+        Assert.Equal(54, ItemAt(editor.Current, Inv(16))!.Level);
     }
 
-    // Session B: the game sets a fixed-level item's level (base plus upgrades), so it is shown, not edited.
+    // Owner, 2026-12-28: the upgrades that cost Runes, which the game calls enhancements.
+    [Fact]
+    public void Enhancements_are_set_up_to_the_rarity()
+    {
+        var editor = Start();
+        var cut = _ctx.Render<InventoryTab>();
+
+        cut.Find(Slot(Inv(16))).Click();                                   // Scorching Wand, level 11, Legendary, 5 enhancements
+        Assert.Equal("Enhancements", cut.Find(".detail .enhancements label").TextContent.Trim());
+        Assert.Equal("5", cut.Find(".detail .enhancements input").GetAttribute("value"));
+        Assert.True(cut.Find(".detail .enhancements button.plus").HasAttribute("disabled"));
+        cut.Find(".detail .enhancements input").Change("2");
+        Assert.Equal("8", cut.Find(".detail .level input").GetAttribute("value"));
+        cut.Find(".detail .rarity select").Change("Rare");
+        Assert.Contains("max 3", cut.Find(".detail .enhancements").TextContent);
+
+        Assert.Equal(["Scorching Wand enhancements 5 → 2", "Scorching Wand Legendary → Rare"], editor.Current.Pending);
+
+        cut.Find(Slot(Inv(30))).Click();                                   // Fireball I has none
+        Assert.Empty(cut.FindAll(".detail .perk"));
+        Assert.Empty(cut.FindAll(".detail .enhancements"));
+    }
+
+    // Owner, 2026-12-28: what the enhancements do, the active ones coloured and the others grey.
+    [Fact]
+    public void The_enhancements_are_listed_with_the_active_ones_marked()
+    {
+        var editor = Start();
+        var cut = _ctx.Render<InventoryTab>();
+        cut.Find(Slot(Inv(16))).Click();                                   // Scorching Wand, Legendary, 5 enhancements
+        var perks = ReferenceGameData.Load().Items.Find(ItemAt(editor.Current, Inv(16))!.Id)!.Perks;
+
+        Assert.Equal(perks.Select(p => p.Name), cut.FindAll(".detail .perk .perk-name").Select(e => e.TextContent.Trim()));
+        Assert.Equal(perks.Where(p => p.Value.Length > 0).Select(p => p.Value), cut.FindAll(".detail .perk .perk-value").Select(e => e.TextContent.Trim()));
+        Assert.Equal(5, cut.FindAll(".detail .perk.active").Count);
+
+        cut.Find(".detail .enhancements input").Change("2");
+        Assert.Equal([true, true, false, false, false], cut.FindAll(".detail .perk").Select(e => e.ClassList.Contains("active")));
+        Assert.Empty(cut.FindAll(".detail .perk .needs"));
+        cut.Find(".detail .rarity select").Change("Rare");                 // 3 fit: the last two need a higher rarity
+        Assert.Equal(["Needs Epic rarity", "Needs Legendary rarity"], cut.FindAll(".detail .perk .needs").Select(e => e.TextContent.Trim()));
+    }
+
+    // Session B: the game sets a fixed-level item's level (base plus enhancements), so it is shown, not edited.
     [Fact]
     public void Fixed_level_gear_shows_its_level_read_only()
     {
@@ -208,7 +251,7 @@ public sealed class InventoryTabTests : IDisposable
         cut.Find(Slot(Eq(5))).Click();                                     // Alchemist Apprentice Hat: level 10, base 5
         Assert.Empty(cut.FindAll(".detail .level input, .detail .level button"));
         Assert.Equal("10", cut.Find(".detail .level .value").TextContent.Trim());
-        Assert.Contains("set by the game: base 5 plus upgrades", cut.Find(".detail .level").TextContent);
+        Assert.Contains("set by the game: base 5 plus enhancements", cut.Find(".detail .level").TextContent);
         Assert.NotNull(cut.Find(".detail .rarity select"));                // its rarity can still change
 
         cut.Find(Slot(Inv(20))).Click();                                   // Torch: level 1, base 1

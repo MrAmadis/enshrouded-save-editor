@@ -86,8 +86,8 @@ public static class NewItemFields
 
     /// <summary>
     /// For a field set that has a level: the character's level clamped to the levels the item may take
-    /// (<see cref="InventoryLayout.LevelRange"/>). For a fixed-level item that is its base level, which with no upgrades is
-    /// the level the game gives it; a same-id record's own level may include upgrades, so it isn't copied.
+    /// (<see cref="InventoryLayout.LevelRange"/>). For a fixed-level item that is its base level, which with no enhancements is
+    /// the level the game gives it; a same-id record's own level may include enhancements, so it isn't copied.
     /// </summary>
     static byte DefaultLevel(ItemInfo info, uint characterLevel)
     {

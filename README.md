@@ -20,7 +20,7 @@ A save editor for Enshrouded 1.0 characters, styled like the game. Pick a charac
 
 **Inventory**
 - Add any item in the game, one or several at once: browse by category, search by name or filter by rarity, with the game's own icons
-- Change stack sizes, and the level, durability and rarity of gear
+- Change stack sizes, and the level, durability, rarity and enhancements of gear (the upgrades that cost Runes and Legendary Runes), with what each one does
 - Drag and drop to move, swap, equip and unequip. Only the slots an item fits will take it.
 
 **Skills**
@@ -87,7 +87,7 @@ To uninstall, delete `EnshroudedSaveEditor.exe`. To remove everything, also dele
 
 - Linux and Steam Deck
 - Worlds: chests, bases and NPCs
-- Appearance, item upgrades, and creating or deleting characters
+- Appearance, and creating or deleting characters
 - Fast travel to Ancient Spires you haven't reached
 
 Found a bug? [Open an issue](https://github.com/MrAmadis/enshrouded-save-editor/issues) or post it in the Bugs tab on Nexus, with what you edited and whether it's a Steam or a local character.

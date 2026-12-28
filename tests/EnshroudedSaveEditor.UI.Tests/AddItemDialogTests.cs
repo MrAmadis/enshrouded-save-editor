@@ -394,6 +394,52 @@ public sealed class AddItemDialogTests : IDisposable
     }
 
     [Fact]
+    public void Several_items_are_enhanced_together_each_up_to_its_rarity()
+    {
+        var editor = Start();
+        var cut = OpenDialog();
+        Search(cut, "copper ore");
+        Click(cut, CopperOre);
+        Assert.Empty(cut.FindAll(".add-dialog .enhancements"));
+        Search(cut, "Wolf's Snarl Longbow");
+        Click(cut, WolfsSnarlLongbow);
+        Search(cut, "Ring of Health");
+        Click(cut, RingOfHealth);
+
+        Assert.Equal("Enhancements for all", cut.Find(".add-dialog .enhancements label").TextContent.Trim());
+        Assert.Contains("max 2", cut.Find(".add-dialog .enhancements").TextContent);         // the Uncommon ring's
+        cut.Find(".add-dialog .enhancements input").Change("2");
+        Assert.Equal(["×1", "Lv 8 · +1", "Lv 12 · +2"], cut.FindAll(".add-dialog .pick small").Select(e => e.TextContent.Trim()));
+        cut.Find(".add-dialog button.add").Click();
+
+        Assert.Equal([(CopperOre, null, 0), (WolfsSnarlLongbow, 8, 1), (RingOfHealth, 12, 2)],
+            editor.Current.Backpack.Take(3).Select(s => (s.Item!.Id, s.Item.Level, s.Item.Enhancements)));
+    }
+
+    [Fact]
+    public void One_item_can_be_added_fully_enhanced()
+    {
+        var editor = Start();
+        var cut = OpenDialog();
+        Search(cut, "Wolf's Snarl Longbow");
+        Click(cut, WolfsSnarlLongbow);
+        cut.Find(".add-dialog .rarity select").Change("Legendary");
+        cut.Find(".add-dialog .level input").Change("50");
+        Assert.Equal((5, 0), (cut.FindAll(".add-dialog .perk").Count, cut.FindAll(".add-dialog .perk.active").Count));
+        cut.Find(".add-dialog .enhancements input").Change("5");
+        Assert.Equal(5, cut.FindAll(".add-dialog .perk.active").Count);
+        Assert.Contains("+5 from enhancements", cut.Find(".add-dialog .level").TextContent);
+        cut.Find(".add-dialog button.add").Click();
+
+        var bow = editor.Current.Backpack[0].Item!;
+        Assert.Equal((55, Rarity.Legendary, 5), (bow.Level!.Value, bow.Rarity!.Value, bow.Enhancements));
+
+        cut.Find("button.add-item").Click();                                // the next pick starts unenhanced
+        Click(cut, WolfsSnarlLongbow);
+        Assert.Equal("0", cut.Find(".add-dialog .enhancements input").GetAttribute("value"));
+    }
+
+    [Fact]
     public void Usual_rarities_stay_each_items_own_and_picks_can_be_dropped()
     {
         var editor = Start();

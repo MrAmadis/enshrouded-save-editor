@@ -26,7 +26,7 @@ internal sealed record KfcSnapshot(
 internal static class KfcCache
 {
     /// <summary>Raised whenever what is extracted, or how it is stored, changes.</summary>
-    const int Format = 2;
+    const int Format = 3;
 
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 

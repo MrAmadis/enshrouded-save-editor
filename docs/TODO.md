@@ -5,7 +5,7 @@
 - **In-game checks still left over from the final walkthrough** (icons after a game patch, the first launch after a reboot, a Steam update while the editor is open): see "Left over from the final walkthrough (Task 21)" in `docs/research/in-game-findings.md`.
 - **Clear fog of war:** works in-game (owner, 2026-10-27). Not reported yet: whether Midhollow, Fox Chase and the Ancient Spires show without being visited (map spec `2026-10-26-map-fog-and-locations-design.md` §8, check 2).
 - **Discover all locations:** works in-game (owner, 2026-10-27). Still open (map spec §8): whether discovered places show under the fog (check 2), and whether visiting one later still gives discovery XP (check 6). **The Ancient Spires** aren't discovered by it: unlocking them for fast travel would need research into how the game records an activated spire (map spec §6.3, §9).
-- **Later: editing upgrades** (the rarity field's second byte), once their rules are known: the maximum, and how rarity changes. See "Upgrades on ranged items" in `docs/research/in-game-findings.md`.
+- **Enhancements** (the upgrades that cost Runes) can be edited since 1.0.3, by rules read from the game data and real saves. **Not checked in-game yet:** whether the game keeps edited ones. See "Enhancements" in `docs/research/in-game-findings.md`.
 
 ## 2. Cleanup
 

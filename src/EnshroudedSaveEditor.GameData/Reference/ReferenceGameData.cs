@@ -48,13 +48,15 @@ public sealed class ReferenceGameData : IGameData
 
     /// <summary>
     /// Writes <paramref name="items"/> as itemdb2.json: Kimikozi's format, sorted by id with one item per line, plus the
-    /// date of the game build they are from. Columns 10 and 13 of an item (unused here) are left at 0.
+    /// date of the game build they are from and a list of perks, which column 8 of an item points into (Kimikozi's is 0 or 1).
+    /// Columns 10 and 13 (unused here) are left at 0.
     /// </summary>
     public static void WriteItems(IItemCatalog items, DateOnly build, Stream output)
     {
         var cats = Enum.GetNames<ItemCategory>();
         var slots = Enum.GetValues<EquipSlot>().Select(s => s == EquipSlot.None ? "" : s.ToString().ToLowerInvariant()).ToArray();
         var wcts = items.All.Select(i => i.WeaponType ?? "").Append("").Distinct().Order(StringComparer.Ordinal).ToArray();
+        var perks = items.All.OrderBy(i => i.Id).SelectMany(i => i.Perks).Distinct().Select((p, n) => (p, n)).ToDictionary(x => x.p, x => x.n);
         var json = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
         string Json(object value) => JsonSerializer.Serialize(value, json);
 
@@ -64,11 +66,14 @@ public sealed class ReferenceGameData : IGameData
         w.WriteLine($"\"rars\":{Json(Enum.GetNames<Rarity>())},");
         w.WriteLine($"\"slots\":{Json(slots)},");
         w.WriteLine($"\"wcts\":{Json(wcts)},");
+        w.WriteLine("\"perks\":[");
+        w.Write(string.Join(",\n", perks.OrderBy(p => p.Value).Select(p => Json(new[] { p.Key.Name, p.Key.Value, p.Key.Description }))));
+        w.WriteLine("],");
         w.WriteLine("\"items\":{");
         w.Write(string.Join(",\n", items.All.OrderBy(i => i.Id).Select(i => $"\"{i.Id:x8}\":" + Json(new object[]
         {
             i.Name, (int)i.Category, (int)i.BaseRarity - 1, i.MaxStack, i.MinLevel, i.MaxLevel, (int)i.Slot, i.InternalName,
-            i.Perks, i.NoRarity ? 1 : 0, 0, Array.IndexOf(wcts, i.WeaponType ?? ""), i.Description, 0,
+            i.Perks.Select(p => perks[p]).ToArray(), i.NoRarity ? 1 : 0, 0, Array.IndexOf(wcts, i.WeaponType ?? ""), i.Description, 0,
         }))));
         w.WriteLine("}}");
     }
@@ -78,6 +83,7 @@ public sealed class ReferenceGameData : IGameData
         var cats = Strings(root.GetProperty("cats"));
         var slots = Strings(root.GetProperty("slots"));
         var wcts = Strings(root.GetProperty("wcts"));
+        var perks = root.GetProperty("perks").EnumerateArray().Select(Strings).Select(p => new ItemPerk(p[0], p[1], p[2])).ToArray();
         var list = new List<ItemInfo>();
         foreach (var p in root.GetProperty("items").EnumerateObject())
         {
@@ -93,7 +99,7 @@ public sealed class ReferenceGameData : IGameData
                 wt.Length == 0 ? null : wt,
                 r[7].GetString() ?? "",
                 r[12].GetString() ?? "",
-                r[8].GetInt32(),
+                r[8].EnumerateArray().Select(n => perks[n.GetInt32()]).ToArray(),
                 r[9].GetInt32() != 0));
         }
         return new ItemCatalog(list);

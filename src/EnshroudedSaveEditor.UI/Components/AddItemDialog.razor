@@ -105,6 +105,7 @@
                 {
                     var p = pick.Item;
                     var gear = p.MaxStack == 1;
+                    var enhanced = State.EnhancementsOf(pick);
                     <div class="big">
                         <span class="slot @ItemText.RarityClass(p.BaseRarity)"><img class="icon" src="@p.IconUrl" alt="" /></span>
                         <div>
@@ -128,11 +129,11 @@
                                 <label>Level</label>
                                 @if (p.FixedLevel)
                                 {
-                                    <div class="fixed-level"><span class="value">@level</span><span class="max">@ItemText.SetByGame(p.MinLevel, level)</span></div>
+                                    <div class="fixed-level"><span class="value">@State.LevelOf(pick)</span><span class="max">@ItemText.SetByGame(p.MinLevel, level + enhanced)</span></div>
                                 }
                                 else
                                 {
-                                    <Stepper Value="level" Min="p.MinLevel" Max="p.MaxLevel" Note="@ItemText.Levels(p.MinLevel, p.MaxLevel)"
+                                    <Stepper Value="level" Min="p.MinLevel" Max="p.MaxLevel" Note="@(ItemText.Levels(p.MinLevel, p.MaxLevel) + (enhanced > 0 ? $", +{enhanced} from enhancements" : ""))"
                                              OnCommit="v => pick.Level = (int)v" />
                                 }
                             </div>
@@ -149,17 +150,26 @@
                                 </select>
                             </div>
                         }
+                        @if (State.MaxEnhancementsOf(pick) is > 0 and var most)
+                        {
+                            <div class="field enhancements">
+                                <label>Enhancements</label>
+                                <Stepper Value="enhanced" Min="0" Max="most" ShowMax="true" OnCommit="v => State.Enhancements = (int)v" />
+                                <EnhancementList Perks="p.Perks" Active="enhanced" Rarity="State.RarityOf(pick)" />
+                            </div>
+                        }
                     </div>
                 }
                 else if (several)
                 {
                     var withRarity = picks.Count(x => x.HasRarity);
+                    var most = picks.Max(State.MaxEnhancementsOf);
                     <div class="picks-head"><b>@picks.Count items</b><button class="btn clear-picks" @onclick="State.ClearPicks">Clear</button></div>
                     <div class="picks">
                         @foreach (var x in picks)
                         {
                             <div class="pick" @key="x.Item.Id" title="@x.Item.InternalName">
-                                <span class="slot @ItemText.RarityClass(x.HasRarity ? State.Rarity ?? x.Item.BaseRarity : x.Item.BaseRarity)"><img class="icon" src="@x.Item.IconUrl" alt="" /></span>
+                                <span class="slot @ItemText.RarityClass(State.RarityOf(x))"><img class="icon" src="@x.Item.IconUrl" alt="" /></span>
                                 <span class="t">
                                     <b>@x.Item.Name</b>
                                     <small>@PickNote(x)</small>
@@ -187,6 +197,14 @@
                             {
                                 <div class="muted">For @withRarity of the @picks.Count; the others have no rarity to set.</div>
                             }
+                        </div>
+                    }
+                    @if (most > 0)
+                    {
+                        <div class="field enhancements">
+                            <label>Enhancements for all</label>
+                            <Stepper Value="Math.Min(State.Enhancements, most)" Min="0" Max="most" ShowMax="true" OnCommit="v => State.Enhancements = (int)v" />
+                            <div class="muted">Each item gets as many as its rarity allows.</div>
                         </div>
                     }
                 }
@@ -315,9 +333,10 @@
         State.Picks.Add(new AddItemPick(item, level, rarity));
     }
 
-    /// <summary>"Lv 20", "×10", or both.</summary>
-    private static string PickNote(AddItemPick p) =>
-        string.Join(" · ", new[] { p.Level is > 0 and var level ? $"Lv {level}" : null, p.Item.MaxStack > 1 ? $"×{p.Count}" : null }.OfType<string>());
+    /// <summary>"Lv 20", "Lv 25 · +5" for an enhanced item, or "×10".</summary>
+    private string PickNote(AddItemPick p) =>
+        string.Join(" · ", new[] { State.LevelOf(p) is > 0 and var level ? $"Lv {level}" : null,
+            State.EnhancementsOf(p) is > 0 and var n ? $"+{n}" : null, p.Item.MaxStack > 1 ? $"×{p.Count}" : null }.OfType<string>());
 
     private static string SubLabel(CatalogEntryView item) =>
         item.SubCategory.Length > 0 && ItemText.SubCategory(item.Category, item.SubCategory) is var sub && sub != ItemText.Other
@@ -337,7 +356,7 @@
         {
             // A fixed level is the game's to set, so none is sent: the item gets its base level.
             var items = State.Picks.Select(p => new NewItem(p.Item.Id, p.Count, p.Item.FixedLevel ? null : p.Level,
-                p.HasRarity ? State.Rarity ?? p.Item.BaseRarity : null)).ToList();
+                p.HasRarity ? State.RarityOf(p) : null, State.EnhancementsOf(p))).ToList();
             (_, first) = EditorService.AddItems(items, Target);
         }
         catch (EditRejectedException e)

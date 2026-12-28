@@ -34,7 +34,11 @@ public sealed class ChangeLog
 
     public static string ItemLevel(string item, int from, int to) => $"{item} level {from} → {to}";
 
-    public static string ItemRarity(string item, Rarity from, Rarity to) => $"{item} {from} → {to}";
+    /// <summary>"Torch Rare → Epic", with " (enhancements 5 → 4)" when the new rarity allows fewer.</summary>
+    public static string ItemRarity(string item, Rarity from, Rarity to, int oldEnhancements, int enhancements) =>
+        $"{item} {from} → {to}{(oldEnhancements == enhancements ? "" : $" (enhancements {oldEnhancements} → {enhancements})")}";
+
+    public static string Enhancements(string item, int from, int to) => $"{item} enhancements {from} → {to}";
 
     public static string Durability(string item, (uint Current, uint Max) from, (uint Current, uint Max) to) =>
         $"{item} durability {from.Current}/{from.Max} → {to.Current}/{to.Max}";

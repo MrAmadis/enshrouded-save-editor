@@ -83,7 +83,8 @@ public sealed class KfcGameDataTests(InstallDataFixture fixture) : IClassFixture
     public void The_editing_rules_see_items_as_with_the_reference()
     {
         AssertItemsMatch(fixture.Data.Items, 0.99,
-            i => (InventoryLayout.KindOf(i), i.FixedLevel, InventoryLayout.ExtraCapacity(i), i.MaxStack, i.Category));
+            i => (InventoryLayout.KindOf(i), i.FixedLevel, InventoryLayout.ExtraCapacity(i), i.MaxStack, i.Category, InventoryLayout.MaxEnhancements(i, Rarity.Legendary)));
+        AssertItemsMatch(fixture.Data.Items, 0.95, i => string.Join("; ", i.Perks));
         foreach (var backpack in InventoryLayout.BackpackRows.Keys)
             Assert.Contains(fixture.Data.Items.All, i => i.InternalName == backpack && InventoryLayout.ExtraCapacity(i) > 0);
     }
@@ -182,7 +183,7 @@ public sealed class KfcGameDataTests(InstallDataFixture fixture) : IClassFixture
     {
         var cold = fixture.Data;
         var cached = KfcGameData.Load(fixture.Install!, fixture.CacheDir);
-        Assert.Equal(cold.Items.All, cached.Items.All);
+        Assert.Equal(ItemValues.Of(cold.Items.All), ItemValues.Of(cached.Items.All));
         Assert.Equal(cold.Tree.Nodes.Select(Comparable), cached.Tree.Nodes.Select(Comparable));
         Assert.Equal(cold.Tree.Links, cached.Tree.Links);
         Assert.Equal(cold.Tree.Labels, cached.Tree.Labels);
@@ -200,7 +201,7 @@ public sealed class KfcGameDataTests(InstallDataFixture fixture) : IClassFixture
         var file = Path.Combine(_cache, Path.GetFileName(Directory.GetFiles(fixture.CacheDir).Single()));
         File.WriteAllText(file, "{ not a cache");
         var rebuilt = KfcGameData.Load(fixture.Install!, _cache);
-        Assert.Equal(cold.Items.All, rebuilt.Items.All);
+        Assert.Equal(ItemValues.Of(cold.Items.All), ItemValues.Of(rebuilt.Items.All));
         Assert.NotEqual("{ not a cache", File.ReadAllText(file));
     }
 

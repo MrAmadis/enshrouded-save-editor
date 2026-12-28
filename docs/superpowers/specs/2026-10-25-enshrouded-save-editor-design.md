@@ -253,8 +253,9 @@ The approved mockups are in `docs/superpowers/specs/mockups/`. Open them in a br
   - Empty slots show a faint +, and clicking one opens Add item for that slot.
 - **Right: Selected panel.**
   - **Stack:** a stepper with typing, plus 1 / Half / Max chips. It is capped at the item's max stack from game data *(my guess, owner approved)*.
-  - **Gear:** level (within the item's range, never past 55), rarity and durability.
-    - **Fixed-level items** (game data min level = max level) show their level read-only. The game sets it to the base level plus upgrades and rewrites any other value (session B, `docs/research/in-game-findings.md`).
+  - **Gear:** level (within the item's range, never past 55), rarity, enhancements and durability.
+    - **Fixed-level items** (game data min level = max level) show their level read-only. The game sets it to the base level plus enhancements and rewrites any other value (session B, `docs/research/in-game-findings.md`).
+    - **Enhancements** (owner, 2026-12-28; the upgrades that cost Runes): 0 to the rarity's number (1–5), never more than the item's perks. The level moves with them. In Add item they are set for one item, or for all the picked ones, each up to its own maximum. Under the control, the item's perks are listed with their values and descriptions: active ones coloured, the others grey, with the rarity they need when the item's is too low.
     - An item missing from the game data takes levels 1–55.
   - **Remove from backpack.**
 - **Drag** to move or swap stacks, including onto equipped slots. Only items whose slot matches can go there.

@@ -129,8 +129,20 @@ Every `keen::ItemInfo` resource (4,262, unique ids) becomes an `ItemInfo`, fille
 | `WeaponType` | `weaponCategoryReference` looked up in `ItemRegistryResource.weaponCategories` (GUID → `categoryType` name) |
 | `InternalName` | `debugName` |
 | `Description` | the `description` tag's text, on one line |
-| `Perks` | 1 when any `perkIds` entry is set, else 0 (the reference's 0/1 in 99.4 % of items) |
+| `Perks` | the set `perkReferences`, in order (see "Perks") |
 | `NoRarity` | `disableRarityGeneration` ≠ 0 (agrees with the reference in 90 %; the field isn't used by the editor) |
+
+## Perks
+
+What enhancements unlock. `ItemInfo.perkReferences` holds up to five GUIDs of `keen::Perk` resources (`perkIds` are the
+FNV-1a hashes of the same GUIDs). Weapons and gear use 309 of the 372.
+- **Name and description:** the `name` and `description` tags. About half have no description; the name says it.
+- **Value:** the first `uiValues` entry: `value`, `valueFormat` (Normal or Percentage in all of them) and `isSigned`.
+- **Plain damage perks** (`damageModifier.isSet`): their name tag is a placeholder ("Heavy"), so the name is the UI's
+  `rpgTerms.perkAttributes` label for the damage type. The value is the type's share in `distribution` (0.1, shown as
+  +10%). *Inferred:* the UI text "%k of base damage" fits it, but the number wasn't compared with the game's screen.
+- **Plain armor perks** (`perkArmorSetup.isSet`, 0.03): shown without a number, as the UI has no text for it.
+- **Order:** enhancements are taken to unlock the perks in list order (the save only holds how many). *Inferred.*
 
 ## Skill tree, rewards, level cap
 

@@ -72,11 +72,11 @@ public static class ItemText
     public static string Levels(int min, int max) => $"levels {min}–{max}";
 
     /// <summary>
-    /// Beside a fixed level (<see cref="ItemView.FixedLevel"/>): "set by the game", and when upgrades raised it past
-    /// its base, "set by the game: base 5 plus upgrades".
+    /// Beside a fixed level (<see cref="ItemView.FixedLevel"/>): "set by the game", and when enhancements raised it past
+    /// its base, "set by the game: base 5 plus enhancements".
     /// </summary>
     public static string SetByGame(int baseLevel, int level) =>
-        level == baseLevel ? "set by the game" : $"set by the game: base {baseLevel} plus upgrades";
+        level == baseLevel ? "set by the game" : $"set by the game: base {baseLevel} plus enhancements";
 
     /// <summary>Thousands separated, as the category counts show.</summary>
     public static string Count(int n) => n.ToString("N0", CultureInfo.InvariantCulture);

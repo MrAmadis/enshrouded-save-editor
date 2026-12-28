@@ -88,14 +88,22 @@ public static class InventoryLayout
     /// <summary>
     /// The levels an item may take: a fixed-level item only its base level (<see cref="ItemInfo.FixedLevel"/>, session B),
     /// a ranged one its range up to <see cref="MaxItemLevel"/>, and one missing from the game data 1 to
-    /// <see cref="MaxItemLevel"/>.
+    /// <see cref="MaxItemLevel"/>. A ranged item's level includes its <paramref name="enhancements"/>, so they move its
+    /// range up. For a fixed-level item they are left out: its level is this base plus them.
     /// </summary>
-    public static (int Min, int Max) LevelRange(ItemInfo? info) => info switch
+    public static (int Min, int Max) LevelRange(ItemInfo? info, int enhancements = 0) => info switch
     {
         null => (1, MaxItemLevel),
         { FixedLevel: true } => (info.MinLevel, info.MinLevel),
-        _ => (Math.Min(info.MinLevel, MaxItemLevel), Math.Min(info.MaxLevel, MaxItemLevel)),
+        _ => (Math.Min(info.MinLevel + enhancements, MaxItemLevel), Math.Min(info.MaxLevel + enhancements, MaxItemLevel)),
     };
+
+    /// <summary>
+    /// The most enhancements (the upgrades that cost Runes and Legendary Runes) an item may have at a rarity: 1 for
+    /// Common to 5 for Legendary, and never more than the perks it has to unlock. Only weapons and equipment take them.
+    /// </summary>
+    public static int MaxEnhancements(ItemInfo? info, Rarity rarity) =>
+        info is { Category: ItemCategory.Weapons or ItemCategory.Equipment } ? Math.Clamp((int)rarity, 0, info.Perks.Count) : 0;
 
     /// <summary>
     /// The Equipped positions: bits 0–15 of the Equipped mask. A record sits at the position of its mask bit, and

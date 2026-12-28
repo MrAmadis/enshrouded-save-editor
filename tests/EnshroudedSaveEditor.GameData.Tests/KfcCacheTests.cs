@@ -16,7 +16,7 @@ public sealed class KfcCacheTests : IDisposable
 
     static readonly KfcSnapshot Sample = new(
         [new ItemInfo(0xf12faa48, "Copper Arrow", ItemCategory.Ammunition, Rarity.Common, 500, 12, 12, EquipSlot.None, null,
-            "Ammo_T2_Arrow_Copper", "An arrow with a copper tip.", 0, false)],
+            "Ammo_T2_Arrow_Copper", "An arrow with a copper tip.", [new ItemPerk("Health on Hit", "+2", "Hits restore a set amount of Health")], false)],
         new KfcTreeSnapshot(
             [new SkillNode(1, "Spark", "", SkillNodeType.Spark, SkillClass.None, 0, 1, 1.5, 2.5, []),
              new SkillNode(2, "Mason", "10% / 20% / 30% (by level)", SkillNodeType.Passive, SkillClass.None, 1, 3, 3, 4, ["10%", "20%", "30%"])],
@@ -31,7 +31,7 @@ public sealed class KfcCacheTests : IDisposable
     {
         KfcCache.Write(CachePath, "key-1", Sample);
         var back = KfcCache.Read(CachePath, "key-1")!;
-        Assert.Equal(Sample.Items, back.Items);
+        Assert.Equal(ItemValues.Of(Sample.Items!), ItemValues.Of(back.Items!));
         Assert.Equal(Sample.Rewards, back.Rewards);
         Assert.Equal(50, back.LevelCap);
         var tree = back.Tree!.ToGraph();
@@ -85,7 +85,7 @@ public sealed class KfcCacheTests : IDisposable
         var again = KfcGameData.Load(install, Path.Combine(_tmp, "cache"), Read);
 
         Assert.Equal(1, reads);
-        Assert.Equal(Sample.Items, again.Items.All);
+        Assert.Equal(ItemValues.Of(Sample.Items!), ItemValues.Of(again.Items.All));
     }
 
     // A piece may fail only this time (a .dat file Steam is writing on a patch day): it is read again on the next start.
@@ -103,7 +103,7 @@ public sealed class KfcCacheTests : IDisposable
         Assert.Equal(2, reads);
         Assert.False(File.Exists(CachePath));
         Assert.Throws<NotSupportedException>(() => second.Rewards);
-        Assert.Equal(Sample.Items, first.Items.All);
+        Assert.Equal(ItemValues.Of(Sample.Items!), ItemValues.Of(first.Items.All));
     }
 
     [Fact]

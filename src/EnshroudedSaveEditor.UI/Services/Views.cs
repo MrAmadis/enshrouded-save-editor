@@ -16,15 +16,20 @@ public sealed record CharacterView(
 /// <param name="Rarity">The record's rarity, or else the item's base rarity (for the tint); null when neither is known.</param>
 /// <param name="MaxStack">The most a stack may hold: 1 to 65535 (65535 for an unknown item), as SetCount allows.</param>
 /// <param name="Level">The record's item level; null when it has no level field (then it can't be set).</param>
-/// <param name="MinLevel">The levels SetItemLevel allows (<see cref="InventoryLayout.LevelRange"/>: the item's range, up to
-/// 55); null for an unknown item (which allows 1 to <see cref="InventoryLayout.MaxItemLevel"/>).</param>
+/// <param name="MinLevel">The levels SetItemLevel allows (<see cref="InventoryLayout.LevelRange"/>: the item's range plus
+/// its enhancements, up to 55); null for an unknown item (which allows 1 to <see cref="InventoryLayout.MaxItemLevel"/>).</param>
 /// <param name="FixedLevel">The game sets the level (<see cref="ItemInfo.FixedLevel"/>): <paramref name="MinLevel"/> plus
-/// upgrades. It can't be set.</param>
+/// enhancements. It can't be set.</param>
 /// <param name="Durability">Null when the record has no durability field.</param>
 /// <param name="HasRarity">Whether the record has a rarity field, so its rarity can be set.</param>
+/// <param name="Enhancements">How many enhancements (upgrades that cost Runes) the item has.</param>
+/// <param name="MaxEnhancements">The most it may have at its rarity (<see cref="InventoryLayout.MaxEnhancements"/>); 0 when it
+/// can't be enhanced.</param>
+/// <param name="Perks">What the enhancements unlock, in order; empty when it can't be enhanced.</param>
 public sealed record ItemView(
     uint Id, string Name, ItemCategory? Category, Rarity? Rarity, int Count, int MaxStack, int? Level, int? MinLevel, int? MaxLevel,
-    bool FixedLevel, uint? Durability, uint? MaxDurability, bool Known, string IconUrl, bool HasRarity);
+    bool FixedLevel, uint? Durability, uint? MaxDurability, bool Known, string IconUrl, bool HasRarity,
+    int Enhancements, int MaxEnhancements, IReadOnlyList<ItemPerk> Perks);
 
 /// <summary>
 /// One slot: an Inventory or Extra slot, or an Equipped position (<see cref="ItemRef"/>). <paramref name="Item"/> is null
@@ -93,9 +98,11 @@ public sealed record LocationsView(int Discovered, int Total, string? Unavailabl
 /// <param name="Icon">Gives the icon's URL; asked only when the item is shown, because the first ask may extract the
 /// install's icon (the catalog holds every item).</param>
 /// <param name="InternalName">The game's own name ("Weapon_T1_2H_BowEpic_02"), which the browser's search also covers.</param>
+/// <param name="MaxEnhancements">The most enhancements it may have at each rarity; asked with the one it is added at.</param>
+/// <param name="Perks">What the enhancements unlock, in order.</param>
 public sealed record CatalogEntryView(
     uint Id, string Name, ItemCategory Category, string SubCategory, Rarity BaseRarity, int MaxStack, int MinLevel, int MaxLevel,
-    bool FixedLevel, Func<string> Icon, string InternalName)
+    bool FixedLevel, Func<string> Icon, string InternalName, Func<Rarity, int> MaxEnhancements, IReadOnlyList<ItemPerk> Perks)
 {
     public string IconUrl => Icon();
 
