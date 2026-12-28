@@ -123,7 +123,7 @@ dotnet publish src/EnshroudedSaveEditor.App -c Release -r win-x64 --self-contain
 
 ## Credits
 
-- [Kimikozi's Enshrouded Save Editor](https://codeberg.org/Kimikozi/enshrouded-save-editor) documented the item records and supplies the built-in item and skill data.
+- [Kimikozi's Enshrouded Save Editor](https://codeberg.org/Kimikozi/enshrouded-save-editor) documented the item records and supplies the built-in skill data; the built-in item list follows its format.
 - [Brabb3l's kfc-parser](https://github.com/Brabb3l/kfc-parser) was the reference for reading the game's data files.
 - Built with .NET, ASP.NET Core, Blazor WebView, the WebView2 SDK and ZstdSharp, with the Cinzel and Source Sans 3 fonts. See [THIRD_PARTY.md](THIRD_PARTY.md) for their licenses.
 - Made with the help of Claude, an AI coding assistant.

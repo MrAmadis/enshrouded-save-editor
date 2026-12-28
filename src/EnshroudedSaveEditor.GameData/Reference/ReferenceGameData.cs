@@ -1,10 +1,14 @@
 using System.Globalization;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using EnshroudedSaveEditor.Core.Model;
 
 namespace EnshroudedSaveEditor.GameData;
 
-/// <summary>Game data from the embedded reference files (itemdb2.json, progress.json; see THIRD_PARTY.md).</summary>
+/// <summary>
+/// Game data from the embedded reference files (see THIRD_PARTY.md): itemdb2.json, the items read from an install by the
+/// Lab's <c>refresh-items</c> (<see cref="WriteItems"/>), and Kimikozi's progress.json, the skill tree and rewards.
+/// </summary>
 public sealed class ReferenceGameData : IGameData
 {
     static readonly Lazy<ReferenceGameData> Instance = new(Build);
@@ -14,11 +18,12 @@ public sealed class ReferenceGameData : IGameData
     public IReadOnlyDictionary<uint, SkillReward> Rewards { get; }
     public int LevelCap => 50;
     public IReadOnlyList<uint>? XpPerLevel => null;
-    public string Source => "Reference data (Kimikozi, build of 2026-10-15)";
+    public string Source { get; }
 
-    ReferenceGameData(IItemCatalog items, SkillGraph tree, IReadOnlyDictionary<uint, SkillReward> rewards)
+    ReferenceGameData(IItemCatalog items, string itemsBuild, SkillGraph tree, IReadOnlyDictionary<uint, SkillReward> rewards)
     {
         Items = items; Tree = tree; Rewards = rewards;
+        Source = $"Reference data (items of {itemsBuild}, skills of 2026-10-15)";
     }
 
     /// <summary>Returns the shared, immutable instance, parsed on first use.</summary>
@@ -29,7 +34,7 @@ public sealed class ReferenceGameData : IGameData
         using var items = Open("Reference.itemdb2.json");
         using var progress = Open("Reference.progress.json");
         var (tree, rewards) = ParseProgress(progress.RootElement);
-        return new ReferenceGameData(ParseItems(items.RootElement), tree, rewards);
+        return new ReferenceGameData(ParseItems(items.RootElement), items.RootElement.GetProperty("build").GetString()!, tree, rewards);
     }
 
     static JsonDocument Open(string resource)
@@ -41,7 +46,34 @@ public sealed class ReferenceGameData : IGameData
 
     static string[] Strings(JsonElement e) => e.EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
 
-    static ItemCatalog ParseItems(JsonElement root)
+    /// <summary>
+    /// Writes <paramref name="items"/> as itemdb2.json: Kimikozi's format, sorted by id with one item per line, plus the
+    /// date of the game build they are from. Columns 10 and 13 of an item (unused here) are left at 0.
+    /// </summary>
+    public static void WriteItems(IItemCatalog items, DateOnly build, Stream output)
+    {
+        var cats = Enum.GetNames<ItemCategory>();
+        var slots = Enum.GetValues<EquipSlot>().Select(s => s == EquipSlot.None ? "" : s.ToString().ToLowerInvariant()).ToArray();
+        var wcts = items.All.Select(i => i.WeaponType ?? "").Append("").Distinct().Order(StringComparer.Ordinal).ToArray();
+        var json = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+        string Json(object value) => JsonSerializer.Serialize(value, json);
+
+        using var w = new StreamWriter(output, leaveOpen: true) { NewLine = "\n" };
+        w.WriteLine($"{{\"build\":{Json(build.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))},");
+        w.WriteLine($"\"cats\":{Json(cats)},");
+        w.WriteLine($"\"rars\":{Json(Enum.GetNames<Rarity>())},");
+        w.WriteLine($"\"slots\":{Json(slots)},");
+        w.WriteLine($"\"wcts\":{Json(wcts)},");
+        w.WriteLine("\"items\":{");
+        w.Write(string.Join(",\n", items.All.OrderBy(i => i.Id).Select(i => $"\"{i.Id:x8}\":" + Json(new object[]
+        {
+            i.Name, (int)i.Category, (int)i.BaseRarity - 1, i.MaxStack, i.MinLevel, i.MaxLevel, (int)i.Slot, i.InternalName,
+            i.Perks, i.NoRarity ? 1 : 0, 0, Array.IndexOf(wcts, i.WeaponType ?? ""), i.Description, 0,
+        }))));
+        w.WriteLine("}}");
+    }
+
+    internal static ItemCatalog ParseItems(JsonElement root)
     {
         var cats = Strings(root.GetProperty("cats"));
         var slots = Strings(root.GetProperty("slots"));

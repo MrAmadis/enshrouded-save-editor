@@ -15,7 +15,7 @@ public class ReferenceGameDataTests
     public void Items_load_with_categories_and_limits()
     {
         var g = ReferenceGameData.Load();
-        Assert.Equal(3526, g.Items.All.Count);
+        Assert.Equal(4386, g.Items.All.Count);
         var arrow = g.Items.Find(0xf12faa48)!;
         Assert.Equal("Copper Arrow", arrow.Name);
         Assert.Equal(ItemCategory.Ammunition, arrow.Category);
@@ -33,13 +33,24 @@ public class ReferenceGameDataTests
         var arrow = g.Items.Find(0xf12faa48)!;
         Assert.Equal(Rarity.Common, arrow.BaseRarity);
         Assert.Null(arrow.WeaponType);
-        Assert.Equal("Ammo_T2_Arrow_Copper", arrow.InternalName);
+        Assert.Equal("Ammo_T2_Arrow_Copper_lvl12", arrow.InternalName);
         Assert.Equal("An arrow with a copper tip.", arrow.Description);
         Assert.Null(g.Items.Find(0xdeadbeef));
         Assert.Equal(50, g.LevelCap);
         Assert.Null(g.XpPerLevel);
-        Assert.Equal("Reference data (Kimikozi, build of 2026-10-15)", g.Source);
+        Assert.Equal("Reference data (items of 2026-12-15, skills of 2026-10-15)", g.Source);
         Assert.Same(g, ReferenceGameData.Load());
+    }
+
+    [Fact]
+    public void Written_items_read_back_equal()
+    {
+        var items = ReferenceGameData.Load().Items;
+        using var stream = new MemoryStream();
+        ReferenceGameData.WriteItems(items, new DateOnly(2026, 12, 15), stream);
+        using var json = System.Text.Json.JsonDocument.Parse(stream.ToArray());
+        Assert.Equal("2026-12-15", json.RootElement.GetProperty("build").GetString());
+        Assert.Equal(items.All.OrderBy(i => i.Id), ReferenceGameData.ParseItems(json.RootElement).All);
     }
 
     [Fact]
@@ -98,9 +109,6 @@ public class ReferenceGameDataTests
                 missing.Add(id);
             }
         }
-        // Seven real ids are absent from the reference item list (appearance items known to the character).
-        Assert.Equal(
-            new uint[] { 0x01e879a5, 0x4d3ad296, 0x20a5e804, 0x07d48488, 0xda771a05, 0xf262a2a9 }.Order(),
-            missing.Order());
+        Assert.Empty(missing.Select(id => id.ToString("x8")));
     }
 }

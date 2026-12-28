@@ -102,7 +102,7 @@ public sealed class InventoryTabTests : IDisposable
 
         Assert.Contains("sel", cut.Find(Slot(Inv(30))).ClassList);
         Assert.Equal("Fireball I", cut.Find(".detail .name").TextContent.Trim());
-        Assert.Equal("Ammunition · Rare", cut.Find(".detail .sub").TextContent.Trim());
+        Assert.Equal("Ammunition · Common", cut.Find(".detail .sub").TextContent.Trim());
         Assert.Equal("Action bar · slot 15", cut.Find(".detail .where").TextContent.Trim());
         Assert.Equal("87", cut.Find(".detail .stack input").GetAttribute("value"));
         Assert.Contains("max 500", cut.Find(".detail .stack").TextContent);
@@ -286,7 +286,8 @@ public sealed class InventoryTabTests : IDisposable
         Assert.All(slots.Skip(8), e => Assert.Null(e.QuerySelector(".k")));
         Assert.Equal(2, cut.FindAll(".action-bar .bag-grid").Count);       // two rows of 8
         Assert.Equal("87", cut.Find(Slot(Inv(30)) + " .n").TextContent.Trim());
-        Assert.Contains("r3", cut.Find(Slot(Inv(30))).ClassList);          // Fireball I is Rare
+        Assert.Contains("r1", cut.Find(Slot(Inv(30))).ClassList);          // Fireball I is Common
+        Assert.Contains("r5", cut.Find(Slot(Inv(16))).ClassList);          // this Scorching Wand is Legendary
         Assert.Empty(cut.FindAll(Slot(Inv(16)) + " .n"));                  // gear: no count badge
     }
 
@@ -495,12 +496,13 @@ public sealed class InventoryTabTests : IDisposable
     [Fact]
     public void Unknown_items_show_their_id_and_one_of_them_is_not_a_stack()
     {
-        Start(1);                                                           // character1: unknown appearance pieces, one each
+        Plant(C(1), s => s.Player.Container(ContainerKind.Equipped)!.Records.Single(r => r.Slot == 0).ItemId = 0xdeadbeef);
+        Start(1);
         var cut = _ctx.Render<InventoryTab>();
 
         Assert.Empty(cut.FindAll(Slot(Eq(0)) + " .n"));
         cut.Find(Slot(Eq(0))).Click();
-        Assert.Equal("Unknown item 01e879a5", cut.Find(".detail .name").TextContent.Trim());
+        Assert.Equal("Unknown item deadbeef", cut.Find(".detail .name").TextContent.Trim());
         Assert.Equal("Unknown", cut.Find(".detail .sub").TextContent.Trim());
         Assert.Empty(cut.FindAll(".detail .stack"));
         Assert.Equal("Equipped · Helmet appearance", cut.Find(".detail .where").TextContent.Trim());

@@ -123,7 +123,8 @@ public class InventoryEditorTests : IDisposable
     public void SetCount_on_an_unknown_item_allows_up_to_65535()
     {
         var s = Open("character0.ksd"); var e = Ed(s);
-        var r = Inv(25);                                           // f262a2a9 ×5: missing from the reference data
+        var r = Inv(25);                                           // ×5, made an id no item has
+        e.At(r)!.ItemId = 0xdeadbeef;
         Assert.Null(_items.Find(e.At(r)!.ItemId));
         Rejected(() => e.SetCount(r, 65536));
         Rejected(() => e.SetCount(r, 0));
@@ -534,7 +535,8 @@ public class InventoryEditorTests : IDisposable
         Assert.Equal(0, s.ChangeCount);
         Assert.Equal(before, s.Player.ToBytes());
 
-        var s1 = Open("character1.ksd"); var e1 = Ed(s1);          // appearance items missing from the game data
+        var s1 = Open("character1.ksd"); var e1 = Ed(s1);
+        e1.At(Eq(0))!.ItemId = 0xdeadbeef;                         // an item missing from the game data
         Assert.Equal("This item doesn't go in the Chest appearance slot.", Rejected(() => e1.Move(Eq(0), Eq(1))).Message);
         Assert.Equal(0, s1.ChangeCount);
     }

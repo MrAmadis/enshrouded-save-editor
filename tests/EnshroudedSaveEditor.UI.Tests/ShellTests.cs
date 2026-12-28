@@ -67,7 +67,7 @@ public sealed class ShellTests : IDisposable
         Start();
         var cut = _ctx.Render<CharacterPicker>();
 
-        Assert.Equal("Game data: Reference data (Kimikozi, build of 2026-10-15)", cut.Find(".data-source").TextContent.Trim());
+        Assert.Equal("Game data: Reference data (items of 2026-12-15, skills of 2026-10-15)", cut.Find(".data-source").TextContent.Trim());
     }
 
     [Fact]

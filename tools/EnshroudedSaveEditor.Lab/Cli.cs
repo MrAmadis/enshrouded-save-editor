@@ -1,6 +1,9 @@
 using EnshroudedSaveEditor.Core.Container;
 using EnshroudedSaveEditor.Core.Files;
 using EnshroudedSaveEditor.Core.Records;
+using EnshroudedSaveEditor.GameData;
+using EnshroudedSaveEditor.GameData.Install;
+using EnshroudedSaveEditor.GameData.Kfc;
 
 namespace EnshroudedSaveEditor.Lab;
 
@@ -14,6 +17,7 @@ public static class Cli
           watch --remote <dir> --out <dir>
           list-copies
           make-experiments (--remote <dir> | --source <dir> --target <dir>) [--registry <path>] [--backups <dir>]
+          refresh-items --out <itemdb2.json> [--game <dir>]
         """;
 
     public static int Run(string[] args, TextWriter o, TextWriter err, string? registryPath = null, IProcessProbe? probe = null)
@@ -48,6 +52,7 @@ public static class Cli
                         new BackupService(opts.GetValueOrDefault("backups") ?? BackupService.DefaultRoot),
                         probe ?? new ProcessProbe(), o);
                     return 0;
+                case "refresh-items": RefreshItems(opts.GetValueOrDefault("game"), Req(opts, "out"), o); return 0;
                 case "list-copies":
                     foreach (var e in reg.List())
                         o.WriteLine($"{e.Path}  {e.Guid}  {(reg.IsWritableCopy(e.Path) ? "writable" : "NOT writable")}");
@@ -55,7 +60,8 @@ public static class Cli
                 default: err.WriteLine(Usage); return 2;
             }
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or KsdFormatException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or KsdFormatException
+            or NotSupportedException)
         {
             err.WriteLine(e.Message);
             return 1;
@@ -75,6 +81,24 @@ public static class Cli
 
     static string Req(Dictionary<string, string> d, string k) =>
         d.TryGetValue(k, out var v) ? v : throw new ArgumentException($"Missing --{k}.");
+
+    /// <summary>Writes the editor's built-in item list from an install (read afresh, not from the editor's cache).</summary>
+    static void RefreshItems(string? gameDir, string outPath, TextWriter o)
+    {
+        if (gameDir is not null && !GameInstall.IsGameDir(gameDir)) throw new ArgumentException($"{gameDir} is not an Enshrouded folder.");
+        var game = GameInstall.Find(gameDir) ?? throw new InvalidOperationException("Enshrouded is not installed.");
+        var cache = Directory.CreateTempSubdirectory("ese-refresh-");
+        try
+        {
+            var items = KfcGameData.Load(game, cache.FullName).Items;
+            var build = DateOnly.FromDateTime(File.GetLastWriteTime(Path.Combine(game.Dir, "enshrouded.kfc")));
+            using var memory = new MemoryStream();
+            ReferenceGameData.WriteItems(items, build, memory);
+            File.WriteAllBytes(outPath, memory.ToArray());
+            o.WriteLine($"Wrote {items.All.Count} items of the build of {build:yyyy-MM-dd} to {outPath}");
+        }
+        finally { cache.Delete(true); }
+    }
 
     static void Watch(LabCopyRegistry reg, string outDir, TextWriter o)
     {

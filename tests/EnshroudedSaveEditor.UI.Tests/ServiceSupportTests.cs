@@ -81,7 +81,7 @@ public sealed class ServiceSupportTests : IDisposable
         Assert.Same(reference.Tree, data.Tree);
         Assert.Same(reference.Rewards, data.Rewards);
         Assert.Equal((reference.LevelCap, reference.XpPerLevel), (data.LevelCap, data.XpPerLevel));
-        Assert.Equal("Reference data (Kimikozi, build of 2026-10-15). Your Enshrouded install couldn't be read.", data.Source);
+        Assert.Equal("Reference data (items of 2026-12-15, skills of 2026-10-15). Your Enshrouded install couldn't be read.", data.Source);
     }
 
     [Fact]
