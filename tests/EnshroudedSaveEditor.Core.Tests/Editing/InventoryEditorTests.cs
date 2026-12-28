@@ -143,8 +143,8 @@ public class InventoryEditorTests : IDisposable
         Assert.Equal(3, s.ChangeCount);
 
         var before = s.Player.ToBytes();
-        Rejected(() => e.SetItemLevel(wand, 0));                   // levels 1–50
-        Rejected(() => e.SetItemLevel(wand, 51));
+        Rejected(() => e.SetItemLevel(wand, 3));                   // levels 1–50, plus 3 enhancements
+        Rejected(() => e.SetItemLevel(wand, 54));
         Rejected(() => e.SetRarity(wand, (Rarity)9));
         Rejected(() => e.SetDurability(wand, 401, 400));
         Rejected(() => e.SetDurability(wand, 0, 0));
@@ -156,8 +156,8 @@ public class InventoryEditorTests : IDisposable
         Assert.Equal(before, s.Player.ToBytes());
 
         var w = Records(Reparsed(s), ContainerKind.Inventory).Single(r => r.Slot == 16);
-        Assert.Equal((byte)30, w.Level);
-        Assert.Equal(((byte)3, (byte)5), w.Rarity);                // the extra byte is kept
+        Assert.Equal((byte)28, w.Level);
+        Assert.Equal(((byte)3, (byte)3), w.Rarity);                // Rare holds 3 enhancements: 2 went, a level each
         Assert.Equal((400u, 400u), w.Durability);
         Assert.Equal(0x33, w.Flags);
     }
@@ -171,22 +171,80 @@ public class InventoryEditorTests : IDisposable
         Assert.Equal(2, s.ChangeCount);
         var eq = Records(Reparsed(s), ContainerKind.Equipped);
         Assert.Equal(11, eq.Count);
-        Assert.Equal(((byte)Rarity.Epic, (byte)5), eq[0].Rarity);
+        Assert.Equal(((byte)Rarity.Epic, (byte)4, (byte?)9), (eq[0].Rarity!.Value.Rarity, eq[0].Rarity!.Value.Extra, eq[0].Level));   // base 5 + 4
         Assert.Equal((50u, 70u), eq[7].Durability);
     }
 
     // Session B (docs/research/in-game-findings.md): the game sets the level of fixed-level gear (reference
-    // MinLevel == MaxLevel) to its base plus upgrades, and rewrites any other. This chest is 5 + 5 upgrades.
+    // MinLevel == MaxLevel) to its base plus enhancements, and rewrites any other. This chest is 5 + 5.
     [Fact]
     public void Fixed_level_gear_refuses_level_edits()
     {
         var s = Open(); var e = Ed(s);
         var before = s.Player.ToBytes();
-        Assert.Equal("This item's level is set by the game: base 5 plus upgrades.",
+        Assert.Equal("This item's level is set by the game: base 5 plus enhancements.",
             Rejected(() => e.SetItemLevel(Eq(6), 12)).Message);    // Alchemist Apprentice Chest: level 10, reference 5–5
-        Assert.Equal("This item's level is set by the game: base 1 plus upgrades.",
+        Assert.Equal("This item's level is set by the game: base 1 plus enhancements.",
             Rejected(() => e.SetItemLevel(Inv(20), 3)).Message);   // Torch: level 1, reference 1–1
         Assert.Equal(0, s.ChangeCount);
+        Assert.Equal(before, s.Player.ToBytes());
+    }
+
+    // Enhancements (Runes and Legendary Runes): up to the rarity's number, a level each (in-game findings).
+    [Fact]
+    public void Enhancements_move_the_level_and_stop_at_the_rarity()
+    {
+        var s = Open(); var e = Ed(s);
+        var wand = Inv(16);                                        // level 11, Legendary, 5 enhancements
+        (byte?, byte) Of(ItemRef r) => (e.At(r)!.Level, e.At(r)!.Rarity!.Value.Extra);
+
+        e.SetEnhancements(wand, 0);
+        Assert.Equal(((byte?)6, (byte)0), Of(wand));
+        Assert.Equal("The level must be between 1 and 50.", Rejected(() => e.SetItemLevel(wand, 51)).Message);
+        e.SetItemLevel(wand, 50);
+        e.SetEnhancements(wand, 5);
+        Assert.Equal(((byte?)55, (byte)5), Of(wand));
+        Assert.Equal("The level must be between 6 and 55.", Rejected(() => e.SetItemLevel(wand, 5)).Message);
+
+        e.SetEnhancements(Eq(5), 2);                               // fixed-level gear: base 5
+        Assert.Equal(((byte?)7, (byte)2), Of(Eq(5)));
+        e.SetRarity(Eq(5), Rarity.Rare);                           // 2 fit in Rare: nothing else changes
+        Assert.Equal(((byte?)7, (byte)2), Of(Eq(5)));
+
+        Assert.Equal("Enhancements must be between 0 and 3.", Rejected(() => e.SetEnhancements(Eq(5), 4)).Message);
+        Rejected(() => e.SetEnhancements(Eq(5), -1));
+        Rejected(() => e.SetEnhancements(Eq(5), 2));               // already
+        Assert.Equal("Fireball I can't be enhanced.", Rejected(() => e.SetEnhancements(Inv(30), 1)).Message);
+        Assert.Equal(5, s.ChangeCount);
+        var hat = Records(Reparsed(s), ContainerKind.Equipped)[0];
+        Assert.Equal(((byte?)7, ((byte)3, (byte)2)), (hat.Level, hat.Rarity!.Value));
+    }
+
+    [Fact]
+    public void The_most_enhancements_is_the_rarity_and_never_more_than_the_items_perks()
+    {
+        Assert.Equal([1, 2, 3, 4, 5], Enum.GetValues<Rarity>().Select(r => InventoryLayout.MaxEnhancements(Item(WolfsSnarlLongbow), r)));
+        var chest = _items.All.Single(i => i.InternalName == "Armor_T3_Warrior_FogProtection_Chest");      // Rare, 3 perks
+        Assert.Equal(3, InventoryLayout.MaxEnhancements(chest, Rarity.Legendary));
+        Assert.Equal(0, InventoryLayout.MaxEnhancements(Item(CopperOre), Rarity.Legendary));
+        Assert.Equal(0, InventoryLayout.MaxEnhancements(Item(WaxTorch), Rarity.Legendary));               // no perks
+        Assert.All(_items.All.Where(i => i.Category is not (ItemCategory.Weapons or ItemCategory.Equipment)),
+            i => Assert.Equal(0, InventoryLayout.MaxEnhancements(i, Rarity.Legendary)));
+        Assert.Equal(0, InventoryLayout.MaxEnhancements(null, Rarity.Legendary));
+    }
+
+    [Fact]
+    public void New_gear_can_come_enhanced()
+    {
+        var s = Open(); var e = Ed(s);
+        var bow = e.At(e.Add(Item(WolfsSnarlLongbow), 1, 50, Rarity.Legendary, null, 5))!;
+        Assert.Equal(((byte?)55, ((byte)5, (byte)5)), (bow.Level, bow.Rarity!.Value));
+        var ring = e.At(e.Add(Item(RingOfHealth), 1, null, null, null, 2))!;                               // Uncommon, base 10
+        Assert.Equal(((byte?)12, ((byte)2, (byte)2)), (ring.Level, ring.Rarity!.Value));
+        var before = s.Player.ToBytes();
+        Assert.Equal("Enhancements must be between 0 and 2.",
+            Rejected(() => e.Add(Item(RingOfHealth), 1, null, null, null, 3)).Message);
+        Rejected(() => e.Add(Item(CopperOre), 1, null, null, null, 1));
         Assert.Equal(before, s.Player.ToBytes());
     }
 
@@ -249,7 +307,7 @@ public class InventoryEditorTests : IDisposable
         var second = e.Add(Item(BowOfTheSerpent21), 1, null, null, null);
         Assert.Equal((byte)21, e.At(second)!.Level);               // not the same-id record's 22
         var third = e.Add(Item(BowOfTheSerpent21), 1, 21, null, null);   // the base level, given
-        Assert.Equal("This item's level is set by the game: base 21 plus upgrades.",
+        Assert.Equal("This item's level is set by the game: base 21 plus enhancements.",
             Rejected(() => e.Add(Item(BowOfTheSerpent21), 1, 22, null, null)).Message);
 
         var hat = e.Add(Item(AlchemistHat), 1, null, null, null);
@@ -782,6 +840,7 @@ public class InventoryEditorTests : IDisposable
             () => e.SetCount(Inv(30), 120),
             () => e.SetItemLevel(Inv(16), 30),
             () => e.SetRarity(Inv(16), Rarity.Rare),
+            () => e.SetEnhancements(Inv(16), 1),
             () => e.SetDurability(Inv(16), 363, 363),
             () => e.Remove(Inv(30)),
             () => e.Move(Inv(22), Inv(30)),

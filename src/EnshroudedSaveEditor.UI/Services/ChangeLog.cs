@@ -34,13 +34,24 @@ public sealed class ChangeLog
 
     public static string ItemLevel(string item, int from, int to) => $"{item} level {from} → {to}";
 
-    public static string ItemRarity(string item, Rarity from, Rarity to) => $"{item} {from} → {to}";
+    /// <summary>"Torch Rare → Epic", with " (enhancements 5 → 4)" when the new rarity allows fewer.</summary>
+    public static string ItemRarity(string item, Rarity from, Rarity to, int oldEnhancements, int enhancements) =>
+        $"{item} {from} → {to}{(oldEnhancements == enhancements ? "" : $" (enhancements {oldEnhancements} → {enhancements})")}";
+
+    public static string Enhancements(string item, int from, int to) => $"{item} enhancements {from} → {to}";
 
     public static string Durability(string item, (uint Current, uint Max) from, (uint Current, uint Max) to) =>
         $"{item} durability {from.Current}/{from.Max} → {to.Current}/{to.Max}";
 
     /// <summary>"Added Hunting Bow", or "Added Copper Ore ×10" for more than one (R7).</summary>
     public static string Added(string item, int count) => $"Added {item}{Times(count)}";
+
+    /// <summary>"Added Copper Ore ×10 and Torch"; past two items "Added Copper Ore ×10, Torch and 3 more".</summary>
+    public static string Added(IReadOnlyList<(string Item, int Count)> items)
+    {
+        var names = items.Take(2).Select(i => $"{i.Item}{Times(i.Count)}").ToList();
+        return items.Count > 2 ? $"Added {string.Join(", ", names)} and {items.Count - 2} more" : $"Added {string.Join(" and ", names)}";
+    }
 
     public static string Removed(string item, int count) => $"Removed {item}{Times(count)}";
 

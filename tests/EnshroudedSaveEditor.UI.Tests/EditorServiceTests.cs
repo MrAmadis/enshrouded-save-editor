@@ -610,7 +610,7 @@ public sealed class EditorServiceTests : IDisposable
         Assert.Equal(
         [
             $"Scorching Wand level {level} → {level + 1}",
-            $"Scorching Wand {rarity} → {otherRarity}",
+            $"Scorching Wand {rarity} → {otherRarity} (enhancements 5 → 4)",
             "Scorching Wand durability 352/363 → 363/363",
             "Moved Fireball I",
             "Swapped Fireball I and Health Potion",
@@ -618,7 +618,7 @@ public sealed class EditorServiceTests : IDisposable
         ], last.Pending);
         Assert.Null(AllSlots(last).Single(s => s.Ref == Inv(22)).Item);
         Assert.Equal("Health Potion", ItemAt(last, Inv(35)).Name);
-        Assert.Equal((level + 1, otherRarity, 363u), (ItemAt(last, Inv(16)).Level, ItemAt(last, Inv(16)).Rarity, ItemAt(last, Inv(16)).Durability));
+        Assert.Equal((level, otherRarity, 363u), (ItemAt(last, Inv(16)).Level, ItemAt(last, Inv(16)).Rarity, ItemAt(last, Inv(16)).Durability));
     }
 
     [Fact]
@@ -789,6 +789,27 @@ public sealed class EditorServiceTests : IDisposable
         var overflow = Assert.Single(v.Overflow);
         Assert.Equal((Extra(20), CopperOre, 5), (overflow.Ref, overflow.Item!.Id, overflow.Item.Count));
         Assert.DoesNotContain(v.Backpack, s => s.Ref == Extra(20));
+    }
+
+    [Fact]
+    public void AddItems_adds_all_or_none()
+    {
+        var e = Start();
+        e.Open(C(2));
+        var before = e.Current.Backpack.Select(s => s.Item).ToList();
+
+        Assert.Equal("Unknown item.", Rejected(() => e.AddItems([new(CopperOre, 5, null, null), new(0xdeadbeef, 1, null, null)], null)).Message);
+        Assert.Equal(before, e.Current.Backpack.Select(s => s.Item));
+        Assert.Empty(e.Current.Pending);
+        Assert.False(e.Current.CanUndo);
+
+        var (view, first) = e.AddItems([new(CopperOre, 5, null, null), new(WolfsSnarlLongbow, 1, 20, Rarity.Epic)], Inv(37));
+        Assert.Equal(Inv(37), first);
+        Assert.Equal((CopperOre, 5), (ItemAt(view, Inv(37)).Id, ItemAt(view, Inv(37)).Count));
+        Assert.Equal((WolfsSnarlLongbow, 20, Rarity.Epic), (ItemAt(view, Inv(0)).Id, ItemAt(view, Inv(0)).Level, ItemAt(view, Inv(0)).Rarity));
+        Assert.Equal(["Added Copper Ore ×5 and Wolf's Snarl Longbow"], view.Pending);
+        Assert.Equal(SaveResult.Saved, e.Save());
+        Assert.Equal(WolfsSnarlLongbow, ItemAt(Start().Open(C(2)), Inv(0)).Id);
     }
 
     [Fact]

@@ -17,6 +17,7 @@ internal static class KfcItems
         foreach (var w in r.First("keen::ItemRegistryResource")["weaponCategories"].Elements)
             weaponTypes[w["guid"].Guid] = w["weaponCategory"]["categoryType"].EnumName;
 
+        var perks = new KfcPerks(r, text);
         var items = new List<ItemInfo>();
         var seen = new HashSet<uint>();
         foreach (var item in r.All("keen::ItemInfo"))
@@ -40,7 +41,7 @@ internal static class KfcItems
                 weaponTypes.GetValueOrDefault(item["weaponCategoryReference"].Guid),
                 internalName,
                 text[item["description"]],
-                item["perkIds"].Elements.Any(p => p.UInt != 0) ? 1 : 0,
+                perks.Of(item),
                 item["disableRarityGeneration"].Int != 0));
         }
         return items;

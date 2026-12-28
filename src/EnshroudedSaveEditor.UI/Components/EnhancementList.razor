@@ -1,0 +1,32 @@
+@* What each enhancement unlocks, in order: the active ones coloured, the others grey, with the rarity one past the item's
+   own would need. *@
+<ol class="perks">
+    @for (var i = 0; i < Perks.Count; i++)
+    {
+        var perk = Perks[i];
+        var active = i < Active;
+        var needs = i >= (int)Rarity ? (Rarity)(i + 1) : (Rarity?)null;
+        <li class="perk @(active ? "active" : "inactive")">
+            <span class="perk-name">@perk.Name</span>
+            @if (perk.Value.Length > 0)
+            {
+                <span class="perk-value">@perk.Value</span>
+            }
+            @if (perk.Description.Length > 0)
+            {
+                <small>@perk.Description</small>
+            }
+            @if (!active && needs is { } rarity)
+            {
+                <small class="needs">Needs @rarity rarity</small>
+            }
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ItemPerk> Perks { get; set; } = [];
+    /// <summary>How many enhancements the item has: its first perks are active.</summary>
+    [Parameter] public int Active { get; set; }
+    [Parameter] public Rarity Rarity { get; set; }
+}

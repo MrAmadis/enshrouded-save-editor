@@ -143,6 +143,30 @@ public sealed class AddItemDialogTests : IDisposable
         Assert.DoesNotContain("Guardian Shield", names);                    // every word has to match
     }
 
+    // Owner, 2026-12-28: the Archmage set showed "the same items twice". The game has a normal and a _Loot item of each
+    // piece, alike in name, level, rarity and icon, so the loot one says so.
+    [Fact]
+    public void Loot_versions_are_tagged()
+    {
+        const uint boots = 0x74707c83, bootsLoot = 0x8243beb7;             // Archmage Boots, Lv 20 · Rare
+        Start();
+        var cut = OpenDialog();
+        Search(cut, "archmage boots");
+        Assert.Equal(["Archmage Boots", "Archmage Boots"], TileNames(cut));
+        Assert.Equal("Loot", cut.Find($".add-dialog .tile[data-id='{Id(bootsLoot)}'] .tag-loot").TextContent.Trim());
+        Assert.Empty(cut.FindAll($".add-dialog .tile[data-id='{Id(boots)}'] .tag-loot"));
+
+        cut.Find($".add-dialog .tile[data-id='{Id(bootsLoot)}']").Click();
+        Assert.Equal("Loot", cut.Find(".add-dialog .adding .tag-loot").TextContent.Trim());
+        cut.Find($".add-dialog .tile[data-id='{Id(bootsLoot)}']").Click(); // a second click lets go of it
+        cut.Find($".add-dialog .tile[data-id='{Id(boots)}']").Click();
+        Assert.Empty(cut.FindAll(".add-dialog .adding .tag-loot"));
+
+        Search(cut, "Quick Stack Station");                                // Prop_Storage_Loot_Drop_Station_…
+        Assert.NotEmpty(cut.FindAll(".add-dialog .tile"));
+        Assert.Empty(cut.FindAll(".add-dialog .tile .tag-loot"));
+    }
+
     // Owner, 2026-12-28: both names count for all items, whatever their category.
     [Fact]
     public void Search_uses_both_names_in_every_category()
@@ -265,6 +289,8 @@ public sealed class AddItemDialogTests : IDisposable
         Assert.Equal("10", cut.Find(".add-dialog .level .value").TextContent.Trim());     // fixed at 10
         Assert.Equal("Uncommon", cut.Find(".add-dialog .rarity select").GetAttribute("value"));
 
+        cut.Find($".add-dialog .tile[data-id='{Id(RingOfHealth)}']").Click();             // lets go of the ring
+
         Search(cut, "Tool_Torch01");
         cut.Find($".add-dialog .tile[data-id='{Id(Torch)}']").Click();
         Assert.Equal((1, false), editor.AddFields(Torch));
@@ -327,6 +353,193 @@ public sealed class AddItemDialogTests : IDisposable
         Assert.Equal("No room in the backpack", cut.Find(".add-dialog .goes-to").TextContent.Trim());
         Assert.True(cut.Find(".add-dialog button.add").HasAttribute("disabled"));
         Assert.Equal(pending, editor.Current.Pending.Count);
+    }
+
+    static void Click(IRenderedComponent<InventoryTab> cut, uint id) => cut.Find($".add-dialog .tile[data-id='{Id(id)}']").Click();
+
+    // Owner, 2026-12-28: pick several items, give them all one rarity and add them together.
+    [Fact]
+    public void Several_items_are_added_together_at_one_rarity()
+    {
+        var editor = Start();
+        var cut = OpenDialog();
+        Search(cut, "copper ore");
+        Click(cut, CopperOre);
+        cut.Find(".add-dialog .how-many input").Change("10");
+        Search(cut, "Wolf's Snarl Longbow");
+        Click(cut, WolfsSnarlLongbow);
+        Search(cut, "Ring of Health");
+        Click(cut, RingOfHealth);
+
+        Assert.Contains("3 items", cut.Find(".add-dialog .picks-head").TextContent);
+        Assert.Equal(["Copper Ore", "Wolf's Snarl Longbow", "Ring of Health"],
+            cut.FindAll(".add-dialog .pick b").Select(e => e.TextContent.Trim()));
+        Assert.Equal(["×10", "Lv 7", "Lv 10"], cut.FindAll(".add-dialog .pick small").Select(e => e.TextContent.Trim()));
+        Assert.Equal("Each item's usual", cut.Find(".add-dialog .rarity option").TextContent.Trim());
+        Assert.Contains("2 of the 3", cut.Find(".add-dialog .rarity").TextContent);          // the ore has none
+        Assert.Equal("Backpack · the first 3 empty slots", cut.Find(".add-dialog .goes-to").TextContent.Trim());
+        Assert.Equal("Add 3 items", cut.Find(".add-dialog button.add").TextContent.Trim());
+
+        cut.Find(".add-dialog .rarity select").Change("Legendary");
+        cut.Find(".add-dialog button.add").Click();
+
+        Assert.Empty(cut.FindAll(".add-dialog"));
+        Assert.Equal([(CopperOre, 10, false, Rarity.Common), (WolfsSnarlLongbow, 1, true, Rarity.Legendary), (RingOfHealth, 1, true, Rarity.Legendary)],
+            editor.Current.Backpack.Take(3).Select(s => (s.Item!.Id, s.Item.Count, s.Item.HasRarity, s.Item.Rarity!.Value)));
+        Assert.Equal(["Added Copper Ore ×10, Wolf's Snarl Longbow and 1 more"], editor.Current.Pending);
+        Assert.Equal("Copper Ore", cut.Find(".detail .name").TextContent.Trim());
+
+        editor.Undo();                                                      // one step takes them all back
+        Assert.All(editor.Current.Backpack, s => Assert.Null(s.Item));
+    }
+
+    [Fact]
+    public void Several_items_are_enhanced_together_each_up_to_its_rarity()
+    {
+        var editor = Start();
+        var cut = OpenDialog();
+        Search(cut, "copper ore");
+        Click(cut, CopperOre);
+        Assert.Empty(cut.FindAll(".add-dialog .enhancements"));
+        Search(cut, "Wolf's Snarl Longbow");
+        Click(cut, WolfsSnarlLongbow);
+        Search(cut, "Ring of Health");
+        Click(cut, RingOfHealth);
+
+        Assert.Equal("Enhancements for all", cut.Find(".add-dialog .enhancements label").TextContent.Trim());
+        Assert.Contains("max 2", cut.Find(".add-dialog .enhancements").TextContent);         // the Uncommon ring's
+        cut.Find(".add-dialog .enhancements input").Change("2");
+        Assert.Equal(["×1", "Lv 8 · +1", "Lv 12 · +2"], cut.FindAll(".add-dialog .pick small").Select(e => e.TextContent.Trim()));
+        cut.Find(".add-dialog button.add").Click();
+
+        Assert.Equal([(CopperOre, null, 0), (WolfsSnarlLongbow, 8, 1), (RingOfHealth, 12, 2)],
+            editor.Current.Backpack.Take(3).Select(s => (s.Item!.Id, s.Item.Level, s.Item.Enhancements)));
+    }
+
+    [Fact]
+    public void One_item_can_be_added_fully_enhanced()
+    {
+        var editor = Start();
+        var cut = OpenDialog();
+        Search(cut, "Wolf's Snarl Longbow");
+        Click(cut, WolfsSnarlLongbow);
+        cut.Find(".add-dialog .rarity select").Change("Legendary");
+        cut.Find(".add-dialog .level input").Change("50");
+        Assert.Equal((5, 0), (cut.FindAll(".add-dialog .perk").Count, cut.FindAll(".add-dialog .perk.active").Count));
+        cut.Find(".add-dialog .enhancements input").Change("5");
+        Assert.Equal(5, cut.FindAll(".add-dialog .perk.active").Count);
+        Assert.Contains("+5 from enhancements", cut.Find(".add-dialog .level").TextContent);
+        cut.Find(".add-dialog button.add").Click();
+
+        var bow = editor.Current.Backpack[0].Item!;
+        Assert.Equal((55, Rarity.Legendary, 5), (bow.Level!.Value, bow.Rarity!.Value, bow.Enhancements));
+
+        cut.Find("button.add-item").Click();                                // the next pick starts unenhanced
+        Click(cut, WolfsSnarlLongbow);
+        Assert.Equal("0", cut.Find(".add-dialog .enhancements input").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void Usual_rarities_stay_each_items_own_and_picks_can_be_dropped()
+    {
+        var editor = Start();
+        var cut = OpenDialog();
+        Search(cut, "Wolf's Snarl Longbow");
+        Click(cut, WolfsSnarlLongbow);
+        Search(cut, "Ring of Health");
+        Click(cut, RingOfHealth);
+        Search(cut, "copper ore");
+        Click(cut, CopperOre);
+
+        cut.FindAll(".add-dialog .pick button")[2].Click();                 // the ore's ×
+        Assert.DoesNotContain("sel", cut.Find(".add-dialog .tile").ClassList);
+        cut.Find(".add-dialog button.add").Click();
+
+        Assert.Equal([(WolfsSnarlLongbow, Rarity.Common), (RingOfHealth, Rarity.Uncommon)],
+            editor.Current.Backpack.Take(2).Select(s => (s.Item!.Id, s.Item.Rarity!.Value)));
+
+        cut.Find("button.add-item").Click();
+        Click(cut, CopperOre);
+        Search(cut, "Ring of Health");
+        Click(cut, RingOfHealth);
+        cut.Find(".add-dialog button.clear-picks").Click();
+        Assert.Empty(cut.FindAll(".add-dialog .pick, .add-dialog .tile.sel"));
+        Assert.Contains("Pick an item", cut.Find(".add-dialog .adding").TextContent);
+    }
+
+    [Fact]
+    public void Several_items_need_that_many_free_slots()
+    {
+        var editor = Start();
+        for (var i = 0; i < editor.Current.Backpack.Count - 1; i++)
+            editor.AddItem(CopperOre, 1, null, null, null);
+        var pending = editor.Current.Pending.Count;
+        var cut = OpenDialog();
+        Search(cut, "Ring of Health");
+        Click(cut, RingOfHealth);
+        Search(cut, "Wolf's Snarl Longbow");
+        Click(cut, WolfsSnarlLongbow);
+
+        Assert.Equal("Not enough room: 2 items, 1 free slot", cut.Find(".add-dialog .goes-to").TextContent.Trim());
+        Assert.True(cut.Find(".add-dialog button.add").HasAttribute("disabled"));
+        Assert.Equal(pending, editor.Current.Pending.Count);
+    }
+
+    [Fact]
+    public void Several_items_start_at_the_clicked_slot()
+    {
+        var editor = Start(1);                                              // character1: action bar slot 30 is free
+        var cut = _ctx.Render<InventoryTab>();
+        cut.Find("[data-ref='Inventory:30']").Click();
+        Search(cut, "Ring of Health");
+        Click(cut, RingOfHealth);
+        Search(cut, "copper ore");
+        Click(cut, CopperOre);
+        Assert.Equal("Action bar · slot 15, then the first empty backpack slot", cut.Find(".add-dialog .goes-to").TextContent.Trim());
+        var free = editor.Current.Backpack.First(s => s.Item is null).Ref;
+
+        cut.Find(".add-dialog button.add").Click();
+
+        Assert.Equal(RingOfHealth, editor.Current.Hotbar.Single(s => s.Ref.Slot == 30).Item!.Id);
+        Assert.Equal(CopperOre, editor.Current.Backpack.Single(s => s.Ref == free).Item!.Id);
+    }
+
+    // Owner, 2026-12-28: the dialog opens as it was left: the search and filters, and what was picked but not added.
+    [Fact]
+    public void The_dialog_reopens_as_it_was_left()
+    {
+        var editor = Start();
+        var cut = OpenDialog();
+        cut.Find(".add-dialog [data-category='Weapons']").Click();
+        cut.Find(".add-dialog [data-sub='RangedBow']").Click();
+        cut.FindAll(".add-dialog .rarities .chip").Single(c => c.TextContent.Trim() == "Epic").Click();
+        var bows = TileNames(cut);
+        cut.Find(".add-dialog button.close").Click();
+
+        cut = OpenDialog();                                                 // a new tab instance, as after a visit to Skills
+        Assert.Equal(bows, TileNames(cut));
+        Assert.Contains("on", cut.Find(".add-dialog [data-sub='RangedBow']").ClassList);
+        Assert.Contains("on", cut.FindAll(".add-dialog .rarities .chip").Single(c => c.TextContent.Trim() == "Epic").ClassList);
+        cut.FindAll(".add-dialog .rarities .chip").Single(c => c.TextContent.Trim() == "Epic").Click();
+
+        Search(cut, "copper ore");
+        Click(cut, CopperOre);
+        cut.Find(".add-dialog button.close").Click();
+        cut.Find("button.add-item").Click();
+        Assert.Equal("copper ore", cut.Find(".add-dialog .search input").GetAttribute("value"));
+        Assert.Equal(["Copper Ore"], TileNames(cut));
+        Assert.Equal("Copper Ore", cut.Find(".add-dialog .adding .name").TextContent.Trim());
+
+        cut.Find(".add-dialog button.add").Click();                         // added: the pick is done with, the search stays
+        cut.Find("button.add-item").Click();
+        Assert.Equal(["Copper Ore"], TileNames(cut));
+        Assert.Empty(cut.FindAll(".add-dialog .tile.sel"));
+
+        Click(cut, CopperOre);
+        editor.Open(Path.Combine(_root, "character1.ksd"));                 // another character: nothing picked for it yet
+        cut = OpenDialog();
+        Assert.Equal(["Copper Ore"], TileNames(cut));
+        Assert.Empty(cut.FindAll(".add-dialog .tile.sel"));
     }
 
     [Fact]

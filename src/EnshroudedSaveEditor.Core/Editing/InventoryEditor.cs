@@ -15,7 +15,7 @@ public readonly record struct ItemRef(ContainerKind Kind, byte Slot);
 /// anything changes, and every edit it accepts leaves records that <see cref="PlayerCharacter.ToBytes"/> can write.
 /// A ghost record (count 0, no fields) counts as an empty slot.
 /// <list type="bullet">
-/// <item>Count, level, rarity and durability edits keep the record's size, so they work on any located record,
+/// <item>Count, level, rarity, enhancement and durability edits keep the record's size, so they work on any located record,
 /// Equipped ones included.</item>
 /// <item>Adding, moving and removing need <see cref="InventoryStatus.Full"/>. New items go into the backpack
 /// (Inventory, or Extra within the equipped backpack's extension), never straight into Equipped.</item>
@@ -71,21 +71,65 @@ public sealed class InventoryEditor(SaveSession s, IItemCatalog items)
         if (rec.Level is not { } current) throw new EditRejectedException($"{NameOf(rec)} has no item level.");
         var info = items.Find(rec.ItemId);
         if (info is { FixedLevel: true }) throw LevelSetByGame(info);
-        EnsureLevelAllowed(info, level);
+        EnsureLevelAllowed(info, level, rec.Rarity?.Extra ?? 0);
         if (level == current) throw new EditRejectedException($"Already level {level}");
         rec.Level = (byte)level;
         s.MarkChanged();
     }
 
-    /// <summary>The record must have a rarity; its extra byte is kept.</summary>
+    /// <summary>
+    /// The record must have a rarity. Enhancements past what the new rarity allows are dropped, with the levels they gave.
+    /// </summary>
     public void SetRarity(ItemRef r, Rarity v)
     {
         var rec = Item(r);
         if (rec.Rarity is not { } current) throw new EditRejectedException($"{NameOf(rec)} has no rarity.");
         if (!Enum.IsDefined(v)) throw new EditRejectedException("Unknown rarity.");
         if ((byte)v == current.Rarity) throw new EditRejectedException($"Already {v}");
+        var info = items.Find(rec.ItemId);
+        var max = info is null ? (int)v : InventoryLayout.MaxEnhancements(info, v);
         rec.Rarity = ((byte)v, current.Extra);
+        if (current.Extra > max) Enhance(rec, info, max);
         s.MarkChanged();
+    }
+
+    /// <summary>
+    /// 0 to <see cref="InventoryLayout.MaxEnhancements"/> for the record's rarity. Each one is worth a level, so the
+    /// level follows. No Runes are charged.
+    /// </summary>
+    public void SetEnhancements(ItemRef r, int enhancements)
+    {
+        var rec = Item(r);
+        var info = items.Find(rec.ItemId);
+        EnsureEnhancementsAllowed(rec, info, enhancements);
+        if (enhancements == rec.Rarity!.Value.Extra) throw new EditRejectedException($"Already {enhancements}");
+        Enhance(rec, info, enhancements);
+        s.MarkChanged();
+    }
+
+    /// <summary>
+    /// Writes the enhancements (the rarity field's second byte) and the level they give: base plus enhancements for a
+    /// fixed-level item, as the game sets it, and the same shift as the enhancements for any other.
+    /// </summary>
+    static void Enhance(ItemRecord rec, ItemInfo? info, int enhancements)
+    {
+        var (rarity, old) = rec.Rarity!.Value;
+        rec.Rarity = (rarity, (byte)enhancements);
+        if (rec.Level is not { } level) return;
+        if (info is { FixedLevel: true })
+        {
+            rec.Level = (byte)Math.Min(info.MinLevel + enhancements, InventoryLayout.MaxItemLevel);
+            return;
+        }
+        var (min, max) = InventoryLayout.LevelRange(info, enhancements);
+        rec.Level = (byte)Math.Clamp(level + enhancements - old, min, max);
+    }
+
+    void EnsureEnhancementsAllowed(ItemRecord rec, ItemInfo? info, int enhancements)
+    {
+        var max = rec.Rarity is { } rarity ? InventoryLayout.MaxEnhancements(info, (Rarity)rarity.Rarity) : 0;
+        if (max == 0) throw new EditRejectedException($"{NameOf(rec)} can't be enhanced.");
+        if (enhancements < 0 || enhancements > max) throw new EditRejectedException($"Enhancements must be between 0 and {max}.");
     }
 
     /// <summary>The record must have durability; 1 ≤ max and current ≤ max.</summary>
@@ -152,8 +196,9 @@ public sealed class InventoryEditor(SaveSession s, IItemCatalog items)
     /// 32–39, then Extra from 0; the action bar, Inventory 16–31, only when targeted). A ghost there is replaced.
     /// <see cref="InventoryStatus.Full"/> only. Fields come from <see cref="NewItemFields.Create"/>; a level the item
     /// may not take (<see cref="EnsureLevelAllowed"/>), and a level or rarity the new record has no field for, are rejected.
+    /// <paramref name="level"/> is the level without <paramref name="enhancements"/> (<see cref="SetEnhancements"/>), which add theirs.
     /// </summary>
-    public ItemRef Add(ItemInfo info, int count, int? level, Rarity? rarity, ItemRef? target)
+    public ItemRef Add(ItemInfo info, int count, int? level, Rarity? rarity, ItemRef? target, int enhancements = 0)
     {
         ArgumentNullException.ThrowIfNull(info);
         EnsureFull();
@@ -181,6 +226,11 @@ public sealed class InventoryEditor(SaveSession s, IItemCatalog items)
         var rec = NewItemFields.Create(info, at.Slot, count, level, rarity, s.Player, items);
         if (level is not null && rec.Level is null) throw new EditRejectedException($"{info.Name} has no item level.");
         if (rarity is not null && rec.Rarity is null) throw new EditRejectedException($"{info.Name} has no rarity.");
+        if (enhancements != 0)
+        {
+            EnsureEnhancementsAllowed(rec, info, enhancements);
+            Enhance(rec, info, enhancements);
+        }
 
         if (ghost is not null) list[list.IndexOf(ghost)] = rec;
         else Insert(list, rec);
@@ -384,17 +434,17 @@ public sealed class InventoryEditor(SaveSession s, IItemCatalog items)
     static int MaxStack(ItemInfo info) => Math.Clamp(info.MaxStack, 1, ushort.MaxValue);
 
     /// <summary>The levels <see cref="InventoryLayout.LevelRange"/> allows; a fixed-level item's message says why.</summary>
-    static void EnsureLevelAllowed(ItemInfo? info, int level)
+    static void EnsureLevelAllowed(ItemInfo? info, int level, int enhancements = 0)
     {
         if (info is { FixedLevel: true })
         {
             if (level != info.MinLevel) throw LevelSetByGame(info);
             return;
         }
-        var (min, max) = InventoryLayout.LevelRange(info);
+        var (min, max) = InventoryLayout.LevelRange(info, enhancements);
         if (level < min || level > max) throw new EditRejectedException($"The level must be between {min} and {max}.");
     }
 
     static EditRejectedException LevelSetByGame(ItemInfo info) =>
-        new($"This item's level is set by the game: base {info.MinLevel} plus upgrades.");
+        new($"This item's level is set by the game: base {info.MinLevel} plus enhancements.");
 }

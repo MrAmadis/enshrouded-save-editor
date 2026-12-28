@@ -94,7 +94,7 @@ What this settles:
 - **Fixed-level items:** the level isn't editable, and a new one is added at its base level (no upgrades). The Inventory tab and the Add item panel show it read-only.
 - **Ranged items:** levels within their range. A new one defaults to the character's level, clamped to the range.
 - **Items missing from the game data:** levels 1–55, as before.
-- **Upgrades** (the rarity field's second byte) aren't editable; a new item gets 0.
+- **Upgrades** (the rarity field's second byte) aren't editable; a new item gets 0. *(Changed on 2026-12-28: "Enhancements", below.)*
 - **Durability:** the game recomputes it, so the copied value is fine.
 
 ## Final walkthrough (Task 21) — 2026-10-26
@@ -229,10 +229,25 @@ What this settles:
 - **The game accepts the editor's writes in the new versions**, and the patch of 2026-12-15 still writes 4 and 6.
 - **A second version 6 record**, written by the newer build, fits the 30-byte tail.
 
+## Enhancements — 2026-12-28
+
+The upgrades that cost Runes and Legendary Runes. The game's interface calls them **Enhancements**; each one unlocks a perk. From the game's text and data (build of 2026-12-15) and 48 save and backup files, read only:
+- **They are the rarity field's second byte.** The game's `PerkContainerNew` is two bytes, `availablePerks` and `unlockedPerks`, like the field: rarity, then enhancements.
+- **The maximum is the rarity's number:** Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5. No saved item had more. Uncommon to Legendary were seen at their maximum; Common was only seen at 0, so its 1 is inferred.
+- **Items have up to 5 perks** (`ItemInfo.perkIds`). Weapons and gear with fewer have as many as their base rarity's number (the Blackguard set: Rare, 3). Torches, throwables and starting rags have none.
+- **Each is worth one level:** fixed-level gear is always at its base plus its enhancements.
+- **Only weapons and equipment had any.** Tools and ammunition with a rarity were always at 0, and the game's text names only weapons, shields, armour and rings.
+
+**Decision:** the editor sets 0 to the rarity's number, never more than the item's perks, on weapons and equipment. The level moves with them, and a ranged item's level range too (1–50 with 5 is 6–55). A lower rarity drops the enhancements that no longer fit, with their levels. No Runes are charged.
+
+**In-game** (owner, 2026-12-28, 1.0.3, character "Test V6"): Archmage Boots added as Legendary with 5 (level 25) and a Bow Of The Serpent as Rare with 2 (level 38) looked right. The save the game writes afterwards wasn't compared.
+
+**Still open:** whether perks unlock in the listed order, whether the game shows +10% for a plain damage perk, and whether an enhanced weapon's gem slot opens.
+
 ## Still open
 
 - ~~The in-game name box limit~~: 15 characters (owner, above).
-- **Upgrades on ranged items.** Ranged weapons in the owner's saves often have the rarity field's second byte set too: character1's Wolf's Snarl Longbow and Bronze Sword are level 23 with 5, on a level-18 character. So their level may include upgrades as well. The editor bounds a ranged item's level by its range, so one above its max level can only be lowered. Editing upgrades needs their rules first: the maximum, and how rarity changes with them.
+- ~~Upgrades on ranged items~~: their level includes them ("Enhancements", above).
 - **For session B: when the game sets or clears header byte 2 (Equipped mask bits 16–18).** *(Equipping and unequipping no longer wait on this: the editor keeps byte 2 as read, and the game accepted that; "Equip and unequip", above.)* Suggested checks, each on a local copy with `watch` running:
   1. Take off **only the shield**, wait for an autosave, then put it back on. Does bit 16 clear and come back? With which u16 value?
   2. Without touching gear, change what the "Q" marker points at (or the ammo slot). Does bit 16's or bit 17's value change?

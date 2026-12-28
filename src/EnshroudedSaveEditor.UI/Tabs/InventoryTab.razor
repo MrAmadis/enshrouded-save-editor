@@ -6,7 +6,7 @@
 
 @{
     var s = EditorService.Current;
-    // In-place edits (count, level, rarity, durability) work on any located inventory; adding, moving and removing
+    // In-place edits (count, level, rarity, enhancements, durability) work on any located inventory; adding, moving and removing
     // need a Full one. The service's own message says why they're off.
     var canEdit = !s.ReadOnly && s.Inventory != InventoryStatus.NotFound;
     var canMove = !s.ReadOnly && s.Inventory == InventoryStatus.Full;
@@ -148,6 +148,15 @@ else
                                     <option value="@r">@r</option>
                                 }
                             </select>
+                        </div>
+                    }
+                    @if (item.MaxEnhancements > 0)
+                    {
+                        <div class="field enhancements">
+                            <label>Enhancements</label>
+                            <Stepper Value="item.Enhancements" Min="0" Max="item.MaxEnhancements" ShowMax="true" Disabled="!canEdit"
+                                     OnCommit="v => SetEnhancements(sel.Ref, item, v)" />
+                            <EnhancementList Perks="item.Perks" Active="item.Enhancements" Rarity="item.Rarity ?? Rarity.Common" />
                         </div>
                     }
                     @if (item.Durability is { } current && item.MaxDurability is { } max)
@@ -342,6 +351,12 @@ else
     {
         if (Enum.TryParse<Rarity>(e.Value?.ToString(), out var rarity) && rarity != item.Rarity)
             Try(() => EditorService.SetRarity(r, rarity));
+    }
+
+    private void SetEnhancements(ItemRef r, ItemView item, long enhancements)
+    {
+        if (enhancements != item.Enhancements)
+            Try(() => EditorService.SetEnhancements(r, (int)enhancements));
     }
 
     private void SetDurability(ItemRef r, uint oldCurrent, uint oldMax, uint current, uint max)
