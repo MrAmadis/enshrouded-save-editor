@@ -240,7 +240,9 @@ The upgrades that cost Runes and Legendary Runes. The game's interface calls the
 
 **Decision:** the editor sets 0 to the rarity's number, never more than the item's perks, on weapons and equipment. The level moves with them, and a ranged item's level range too (1–50 with 5 is 6–55). A lower rarity drops the enhancements that no longer fit, with their levels. No Runes are charged.
 
-**Not checked in-game yet:** whether the game keeps edited enhancements, and whether an enhanced weapon's gem slot opens.
+**In-game** (owner, 2026-12-28, 1.0.3, character "Test V6"): Archmage Boots added as Legendary with 5 (level 25) and a Bow Of The Serpent as Rare with 2 (level 38) looked right. The save the game writes afterwards wasn't compared.
+
+**Still open:** whether perks unlock in the listed order, whether the game shows +10% for a plain damage perk, and whether an enhanced weapon's gem slot opens.
 
 ## Still open
 
