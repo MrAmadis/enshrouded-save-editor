@@ -107,7 +107,7 @@ The release exe is a self-contained single file:
 ```powershell
 dotnet publish src/EnshroudedSaveEditor.App -c Release -r win-x64 --self-contained `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:EnableCompressionInSingleFile=true -p:Version=1.0.1 -o artifacts/publish
+  -p:EnableCompressionInSingleFile=true -p:Version=1.0.2 -o artifacts/publish
 ```
 
 **Layout**

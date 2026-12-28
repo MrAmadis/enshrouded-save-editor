@@ -124,6 +124,39 @@ public sealed class AddItemDialogTests : IDisposable
         Assert.Contains(cut.FindAll(".add-dialog .tile"), t => t.GetAttribute("data-rarity") != "Legendary");
     }
 
+    // Owner, 2026-12-28: "emberguard armor" found nothing. The pieces are "Emberguard Chestplate" (Armor_T7_…), so no one
+    // name holds the whole phrase: each word may match in either name, in any order.
+    [Theory]
+    [InlineData("guardian armor")]
+    [InlineData("Armor  Guardian")]
+    public void Search_matches_each_word_in_either_name(string query)
+    {
+        Start();
+        var cut = OpenDialog();
+        Search(cut, query);
+
+        var names = TileNames(cut);
+        Assert.Contains("Guardian Chestplate", names);
+        Assert.Contains("Guardian Helmet", names);
+        Assert.Contains("Guardian Boots", names);
+        Assert.All(names, n => Assert.Contains("Guardian", n));
+        Assert.DoesNotContain("Guardian Shield", names);                    // every word has to match
+    }
+
+    // Owner, 2026-12-28: both names count for all items, whatever their category.
+    [Fact]
+    public void Search_uses_both_names_in_every_category()
+    {
+        var catalog = Start().Catalog();
+        var cut = OpenDialog();
+        foreach (var item in catalog.GroupBy(c => c.Category).SelectMany(g => new[] { g.First(), g.Last() }))
+            foreach (var query in new[] { item.InternalName, $"{item.Name} {item.InternalName}" })
+            {
+                Search(cut, query);
+                Assert.Contains(Id(item.Id), cut.FindAll(".add-dialog .tile").Select(t => t.GetAttribute("data-id")));
+            }
+    }
+
     // Owner, 2026-10-26: the Add item dialog scales with the window too (fit.js, "dialog": a share of the window).
     [Fact]
     public void The_dialog_is_fitted_to_the_window()
