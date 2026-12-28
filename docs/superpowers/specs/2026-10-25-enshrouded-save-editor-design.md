@@ -271,14 +271,17 @@ The approved mockups are in `docs/superpowers/specs/mockups/`. Open them in a br
   - Weapons split by weapon type; Equipment by slot.
   - Customization is left out; everything else is in, including Currency *(my call)*.
   - Counts appear beside each.
-- **Middle:** search across all items, rarity filter chips, and item tiles with icon, name, level range and base rarity. Level and rarity tell apart items that share a name ("Bow Of The Serpent" is five items).
+- **Middle:** search across all items, rarity filter chips, and item tiles with icon, name, level range and base rarity. Level and rarity tell apart items that share a name ("Bow Of The Serpent" is five items), and the game's `_Loot` versions carry a **Loot** tag.
+  - A click picks an item, a second click lets go of it. Any number can be picked, over several searches *(owner, 2026-12-28)*.
 - **Right: Adding panel.**
   - **How many:** up to the max stack; gear is always 1.
   - **Gear:** level (default: the character's level, clamped to the item's range) and rarity (default: the item's base rarity) *(my calls)*.
     - A fixed-level item shows its base level read-only and is added at it (session B).
   - **Goes to:** the slot that was clicked, or the first empty backpack slot: the base rows (Inventory 0–15, then 32–39), then the extension. It goes to the action bar only when that slot was clicked *(owner ruling T12-R2)*.
   - **Add to backpack.** If there's no room, it says so and adds nothing.
-- An added stack is selected straight away, so its count can be changed at once (owner).
+  - **Several items** *(owner, 2026-12-28)*: the panel lists them, with one **Rarity for all** (default: each item's usual). They are added together as one edit, all or none; the first goes to the clicked slot, the others to the first empty backpack slots. How many and level are set while an item is the only one picked.
+- **Opens as it was left** *(owner, 2026-12-28)*: search, category, rarity filter, and items picked but not added, while the app runs. Opening a character drops the picks.
+- An added stack (the first of several) is selected straight away, so its count can be changed at once (owner).
 
 ### 8.6 Skills tab (`skills-tree.html`)
 

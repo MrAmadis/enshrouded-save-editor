@@ -50,6 +50,9 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
 
     public event Action? Changed;
 
+    /// <summary>How the Add item dialog was left; only the dialog changes it, apart from <see cref="Open"/> dropping the picks.</summary>
+    public AddItemState AddItemState { get; } = new();
+
     public bool IsOpen
     {
         get
@@ -146,6 +149,7 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
             _undo.Clear();
             _log.Clear();
         }
+        AddItemState.ClearPicks();
         Changed?.Invoke();
         return Current;
     }
@@ -390,13 +394,57 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
         ItemRef added = default;
         var view = Edit(s =>
         {
-            var info = Data.Items.Find(itemId) ?? throw new EditRejectedException("Unknown item.");
-            if (info.Category == ItemCategory.Customization)
-                throw new EditRejectedException("Customization items can't be added.");
-            added = Inventory(s).Add(info, count, level, rarity, target);
-            return ChangeLog.Added(info.Name, count);
+            added = Add(s, new NewItem(itemId, count, level, rarity), target);
+            return ChangeLog.Added(ItemName(itemId), count);
         });
         return (view, added);
+    }
+
+    /// <summary>
+    /// Adds several stacks as one edit: the first to <paramref name="target"/> when there is one, the others to the first
+    /// free backpack slots. When one is refused, none is added. Returns where the first went.
+    /// </summary>
+    public (SessionView View, ItemRef First) AddItems(IReadOnlyList<NewItem> newItems, ItemRef? target)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(newItems.Count);
+        ItemRef first = default;
+        var view = Edit(s =>
+        {
+            var before = s.Snapshot();
+            try
+            {
+                first = Add(s, newItems[0], target);
+                foreach (var item in newItems.Skip(1))
+                    Add(s, Fitting(s, item), null);
+            }
+            catch (EditRejectedException)
+            {
+                s.Restore(before);
+                throw;
+            }
+            return ChangeLog.Added(newItems.Select(i => (ItemName(i.Id), i.Count)).ToList());
+        });
+        return (view, first);
+    }
+
+    /// <summary>
+    /// The item without a level or rarity its record would have no field for: the fields follow the records in the save,
+    /// so an item added just before can change them (<see cref="NewItemFields.Create"/>).
+    /// </summary>
+    private NewItem Fitting(SaveSession s, NewItem item)
+    {
+        if (Data.Items.Find(item.Id) is not { } info)
+            return item;
+        var rec = NewItemFields.Create(info, 0, 1, null, null, s.Player, Data.Items);
+        return item with { Level = rec.Level is null ? null : item.Level, Rarity = rec.Rarity is null ? null : item.Rarity };
+    }
+
+    private ItemRef Add(SaveSession s, NewItem item, ItemRef? target)
+    {
+        var info = Data.Items.Find(item.Id) ?? throw new EditRejectedException("Unknown item.");
+        if (info.Category == ItemCategory.Customization)
+            throw new EditRejectedException("Customization items can't be added.");
+        return Inventory(s).Add(info, item.Count, item.Level, item.Rarity, target);
     }
 
     /// <summary>

@@ -19,7 +19,7 @@ A save editor for Enshrouded 1.0 characters, styled like the game. Pick a charac
 - Skill points follow the level: raise it and the new points are ready to spend
 
 **Inventory**
-- Add any item in the game: browse by category, search by name or filter by rarity, with the game's own icons
+- Add any item in the game, one or several at once: browse by category, search by name or filter by rarity, with the game's own icons
 - Change stack sizes, and the level, durability and rarity of gear
 - Drag and drop to move, swap, equip and unequip. Only the slots an item fits will take it.
 
@@ -109,7 +109,7 @@ The release exe is a self-contained single file:
 ```powershell
 dotnet publish src/EnshroudedSaveEditor.App -c Release -r win-x64 --self-contained `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:EnableCompressionInSingleFile=true -p:Version=1.0.2 -o artifacts/publish
+  -p:EnableCompressionInSingleFile=true -p:Version=1.0.3 -o artifacts/publish
 ```
 
 **Layout**

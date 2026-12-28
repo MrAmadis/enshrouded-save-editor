@@ -221,7 +221,7 @@ Kimikozi's. After a game update that changes many items, `KfcGameDataTests` fail
 dotnet run --project tools/EnshroudedSaveEditor.Lab -- refresh-items --out src/EnshroudedSaveEditor.GameData/Reference/itemdb2.json
 ```
 
-It holds 4,386 items of the 2026-12-15 build: 890 the old list lacked, and without 30 no longer in the game.
+It holds 4,386 items of the 2026-12-15 build: 890 the old list lacked, and without 30 whose ids the game dropped (some sets, such as Marksman, came back under new ids).
 
 ## Match with the reference
 

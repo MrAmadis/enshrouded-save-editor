@@ -98,4 +98,10 @@ public sealed record CatalogEntryView(
     bool FixedLevel, Func<string> Icon, string InternalName)
 {
     public string IconUrl => Icon();
+
+    /// <summary>
+    /// The game's loot version of an item (<c>…_Loot</c>). Most have a normal twin with the same name, level, rarity and
+    /// icon, so the browser tags them.
+    /// </summary>
+    public bool IsLoot => InternalName.EndsWith("_Loot", StringComparison.OrdinalIgnoreCase);
 }

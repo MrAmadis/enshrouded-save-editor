@@ -42,6 +42,13 @@ public sealed class ChangeLog
     /// <summary>"Added Hunting Bow", or "Added Copper Ore ×10" for more than one (R7).</summary>
     public static string Added(string item, int count) => $"Added {item}{Times(count)}";
 
+    /// <summary>"Added Copper Ore ×10 and Torch"; past two items "Added Copper Ore ×10, Torch and 3 more".</summary>
+    public static string Added(IReadOnlyList<(string Item, int Count)> items)
+    {
+        var names = items.Take(2).Select(i => $"{i.Item}{Times(i.Count)}").ToList();
+        return items.Count > 2 ? $"Added {string.Join(", ", names)} and {items.Count - 2} more" : $"Added {string.Join(" and ", names)}";
+    }
+
     public static string Removed(string item, int count) => $"Removed {item}{Times(count)}";
 
     public static string Moved(string item) => $"Moved {item}";
