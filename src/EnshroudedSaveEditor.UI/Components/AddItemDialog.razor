@@ -216,15 +216,19 @@
                 .ToList();
     }
 
+    /// <summary>
+    /// The items the filters leave. Every word typed must be in the item's name or its internal name: "emberguard armor"
+    /// finds "Emberguard Chestplate" (Armor_T7_Warrior_DPS_Chest).
+    /// </summary>
     private List<CatalogEntryView> Matches()
     {
-        var q = _query.Trim();
+        var words = _query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         return _items
             .Where(i => _category is null || i.Category == _category)
             .Where(i => _sub is null || i.SubCategory == _sub)
             .Where(i => _rarityFilter is null || i.BaseRarity == _rarityFilter)
-            .Where(i => q.Length == 0 || i.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
-                        || i.InternalName.Contains(q, StringComparison.OrdinalIgnoreCase))
+            .Where(i => words.All(w => i.Name.Contains(w, StringComparison.OrdinalIgnoreCase)
+                        || i.InternalName.Contains(w, StringComparison.OrdinalIgnoreCase)))
             .ToList();
     }
 

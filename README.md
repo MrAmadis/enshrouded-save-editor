@@ -66,7 +66,7 @@ Both map options worked in testing, but not every effect in the game has been ch
 5. Make your changes and click **Save changes**.
 6. Start Enshrouded and load the character.
 
-**Game or saves not found?** The editor finds Enshrouded in any Steam library by itself. Without the game files (or if a game patch makes them unreadable), it uses item and skill data built in from Enshrouded 1.0's launch: items show category symbols instead of their icons, and *Discover all locations* is turned off. The bottom of the character list shows which data is in use. If no characters show up, click **Choose saves folder** and pick the folder that holds your `characterN.ksd` files; the editor remembers it.
+**Game or saves not found?** The editor finds Enshrouded in any Steam library by itself. Without the game files (or if a game patch makes them unreadable), it uses built-in data (items from the December 2026 update, skills from October 2026): items show category symbols instead of their icons, and *Discover all locations* is turned off. The bottom of the character list shows which data is in use. If no characters show up, click **Choose saves folder** and pick the folder that holds your `characterN.ksd` files; the editor remembers it.
 
 <details>
 <summary><b>File locations and uninstalling</b></summary>
@@ -109,7 +109,7 @@ The release exe is a self-contained single file:
 ```powershell
 dotnet publish src/EnshroudedSaveEditor.App -c Release -r win-x64 --self-contained `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:EnableCompressionInSingleFile=true -p:Version=1.0.1 -o artifacts/publish
+  -p:EnableCompressionInSingleFile=true -p:Version=1.0.2 -o artifacts/publish
 ```
 
 **Layout**
@@ -125,7 +125,7 @@ dotnet publish src/EnshroudedSaveEditor.App -c Release -r win-x64 --self-contain
 
 ## Credits
 
-- [Kimikozi's Enshrouded Save Editor](https://codeberg.org/Kimikozi/enshrouded-save-editor) documented the item records and supplies the built-in item and skill data.
+- [Kimikozi's Enshrouded Save Editor](https://codeberg.org/Kimikozi/enshrouded-save-editor) documented the item records and supplies the built-in skill data; the built-in item list follows its format.
 - [Brabb3l's kfc-parser](https://github.com/Brabb3l/kfc-parser) was the reference for reading the game's data files.
 - Built with .NET, ASP.NET Core, Blazor WebView, the WebView2 SDK and ZstdSharp, with the Cinzel and Source Sans 3 fonts. See [THIRD_PARTY.md](THIRD_PARTY.md) for their licenses.
 - Made with the help of Claude, an AI coding assistant.

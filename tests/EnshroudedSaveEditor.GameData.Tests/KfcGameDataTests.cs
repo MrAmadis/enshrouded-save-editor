@@ -47,8 +47,8 @@ public sealed class KfcGameDataTests(InstallDataFixture fixture) : IClassFixture
 
     /// <summary>
     /// At least 95 % of the reference items are in the install, and at least <paramref name="share"/> of those have equal
-    /// fields. The reference is an older game build (2026-10-15, the install 2026-10-20): items removed from the game since
-    /// can't be present, and renamed or rebalanced ones differ (docs/research/kfc-format.md, "Match with the reference").
+    /// fields. The reference items were read from an install too (the Lab's refresh-items, build of 2026-12-15), so this
+    /// notices a game update that changed much: then refresh them (docs/research/kfc-format.md, "Refreshing the reference").
     /// </summary>
     static void AssertItemsMatch<T>(IItemCatalog items, double share, Func<ItemInfo, T> fields)
     {

@@ -84,15 +84,15 @@ public sealed class AddItemDialogTests : IDisposable
             types.Select(t => t.GetAttribute("data-sub")!).Order());
         var weaponIds = catalog.Where(c => c.Category == ItemCategory.Weapons).Select(c => Id(c.Id)).ToHashSet();
         Assert.All(cut.FindAll(".add-dialog .tile"), t => Assert.Contains(t.GetAttribute("data-id")!, weaponIds));
-        Assert.Contains("Showing 120 of 417", cut.Find(".add-dialog .list").TextContent);
+        Assert.Contains("Showing 120 of 528", cut.Find(".add-dialog .list").TextContent);
         var bows = cut.Find(".add-dialog [data-sub='RangedBow']");
-        Assert.Equal(("Bows", "49"), (bows.QuerySelector(".label")!.TextContent.Trim(), bows.QuerySelector(".count")!.TextContent.Trim()));
+        Assert.Equal(("Bows", "63"), (bows.QuerySelector(".label")!.TextContent.Trim(), bows.QuerySelector(".count")!.TextContent.Trim()));
         Assert.Equal("Other", cut.Find(".add-dialog [data-sub='']").QuerySelector(".label")!.TextContent.Trim());
 
         bows.Click();
         Assert.Contains("on", cut.Find(".add-dialog [data-sub='RangedBow']").ClassList);
         var names = TileNames(cut);
-        Assert.Equal(49, names.Count);
+        Assert.Equal(63, names.Count);
         Assert.Contains("Wolf's Snarl Longbow", names);
         var bowIds = catalog.Where(c => c.SubCategory == "RangedBow").Select(c => Id(c.Id)).Order();
         Assert.Equal(bowIds, cut.FindAll(".add-dialog .tile").Select(t => t.GetAttribute("data-id")!).Order());
@@ -101,7 +101,7 @@ public sealed class AddItemDialogTests : IDisposable
         // Equipment expands into slots; the slotless ones show as Other
         cut.Find(".add-dialog [data-category='Equipment']").Click();
         Assert.Equal("Other", cut.Find(".add-dialog [data-sub='None']").QuerySelector(".label")!.TextContent.Trim());
-        Assert.Equal("223", cut.Find(".add-dialog [data-sub='None']").QuerySelector(".count")!.TextContent.Trim());
+        Assert.Equal("257", cut.Find(".add-dialog [data-sub='None']").QuerySelector(".count")!.TextContent.Trim());
         Assert.NotNull(cut.Find(".add-dialog [data-sub='Helmet']"));
         Assert.Empty(cut.FindAll(".add-dialog [data-sub='RangedBow']"));
 
@@ -122,6 +122,39 @@ public sealed class AddItemDialogTests : IDisposable
         Assert.NotEmpty(cut.FindAll(".add-dialog .tile"));
         cut.FindAll(".add-dialog .rarities .chip").Single(c => c.TextContent.Trim() == "Legendary").Click();
         Assert.Contains(cut.FindAll(".add-dialog .tile"), t => t.GetAttribute("data-rarity") != "Legendary");
+    }
+
+    // Owner, 2026-12-28: "emberguard armor" found nothing. The pieces are "Emberguard Chestplate" (Armor_T7_…), so no one
+    // name holds the whole phrase: each word may match in either name, in any order.
+    [Theory]
+    [InlineData("guardian armor")]
+    [InlineData("Armor  Guardian")]
+    public void Search_matches_each_word_in_either_name(string query)
+    {
+        Start();
+        var cut = OpenDialog();
+        Search(cut, query);
+
+        var names = TileNames(cut);
+        Assert.Contains("Guardian Chestplate", names);
+        Assert.Contains("Guardian Helmet", names);
+        Assert.Contains("Guardian Boots", names);
+        Assert.All(names, n => Assert.Contains("Guardian", n));
+        Assert.DoesNotContain("Guardian Shield", names);                    // every word has to match
+    }
+
+    // Owner, 2026-12-28: both names count for all items, whatever their category.
+    [Fact]
+    public void Search_uses_both_names_in_every_category()
+    {
+        var catalog = Start().Catalog();
+        var cut = OpenDialog();
+        foreach (var item in catalog.GroupBy(c => c.Category).SelectMany(g => new[] { g.First(), g.Last() }))
+            foreach (var query in new[] { item.InternalName, $"{item.Name} {item.InternalName}" })
+            {
+                Search(cut, query);
+                Assert.Contains(Id(item.Id), cut.FindAll(".add-dialog .tile").Select(t => t.GetAttribute("data-id")));
+            }
     }
 
     // Owner, 2026-10-26: the Add item dialog scales with the window too (fit.js, "dialog": a share of the window).
@@ -250,7 +283,7 @@ public sealed class AddItemDialogTests : IDisposable
         var cut = OpenDialog();
         Search(cut, "Bow Of The Serpent");
 
-        Assert.Equal(["Lv 16 · Rare", "Lv 20 · Epic", "Lv 21 · Rare", "Lv 26 · Rare", "Lv 36 · Rare"],
+        Assert.Equal(["Lv 16 · Rare", "Lv 20 · Epic", "Lv 21 · Rare", "Lv 26 · Rare", "Lv 36 · Rare", "Lv 46 · Rare"],
             cut.FindAll(".add-dialog .tile small").Select(s => s.TextContent.Trim()).Order());
 
         cut.Find(".add-dialog .tile[data-id='1cf81b28']").Click();

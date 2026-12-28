@@ -794,13 +794,15 @@ public sealed class EditorServiceTests : IDisposable
     [Fact]
     public void Unknown_items_show_their_id()
     {
+        Plant(C(0), s => s.Player.Container(ContainerKind.Inventory)!.Records.Single(r => r.Slot == 25).ItemId = 0xdeadbee5);
+        Plant(C(1), s => s.Player.Container(ContainerKind.Equipped)!.Records.Single(r => r.Slot == 0).ItemId = 0xdeadbeef);
         var e = Start();
         var slots = new[] { 0, 1, 2 }.SelectMany(n => AllSlots(e.Open(C(n))).Select(s => (n, s))).ToList();
         var unknown = slots.Where(x => x.s.Item is { Known: false }).ToList();
 
-        // character1's appearance pieces and one character0 action-bar item are missing from the reference data.
-        Assert.Equal([(0, Inv(25)), (1, Eq(0)), (1, Eq(1)), (1, Eq(2)), (1, Eq(3)), (1, Eq(4))], unknown.Select(x => (x.n, x.s.Ref)));
-        Assert.Equal("Unknown item 01e879a5", unknown[1].s.Item!.Name);
+        // Only the two planted ids are missing from the reference data.
+        Assert.Equal([(0, Inv(25)), (1, Eq(0))], unknown.Select(x => (x.n, x.s.Ref)));
+        Assert.Equal("Unknown item deadbeef", unknown[1].s.Item!.Name);
         Assert.All(unknown.Select(x => x.s.Item!), i =>
         {
             Assert.Equal($"Unknown item {i.Id:x8}", i.Name);

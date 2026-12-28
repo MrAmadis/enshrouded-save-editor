@@ -6,7 +6,7 @@ Components used by the Enshrouded Save Editor, with their licenses. Entries are 
 
 - **Source:** https://codeberg.org/Kimikozi/enshrouded-save-editor, commit `1f9699717b5fbc1ea35df94abebadc0c2a83a9da`.
 - **What we use:** the approach of `lib/pc.js` (`parsePlayer`, `readRecord`, `readRun`), ported to C# in `src/EnshroudedSaveEditor.Core/Records/ItemRecord.cs` and `InventoryScanner.cs`. That covers the item record layout and field sizes, and the fallback search for the Equipped run and the `[type][n2][type][n3]` inventory header.
-- **Reference data:** `data/itemdb2.json` and `data/progress.json` are included unmodified in `src/EnshroudedSaveEditor.GameData/Reference/` and embedded in the application as its item and skill-tree reference data (also used by the tests). The game data itself (item names, stats, the skill tree) belongs to Keen Games; Kimikozi's MIT license covers only their compilation and tooling.
+- **Reference data:** `data/progress.json` is included unmodified in `src/EnshroudedSaveEditor.GameData/Reference/` and embedded in the application as its skill-tree reference data (also used by the tests). `itemdb2.json` beside it keeps the name and format of their `data/itemdb2.json`, but since 2026-12-28 its items are read from the game's build of 2026-12-15 with this repo's Lab tool (`refresh-items`). The game data itself (item names, stats, the skill tree) belongs to Keen Games; Kimikozi's MIT license covers only their compilation and tooling.
 
 ```
 MIT License

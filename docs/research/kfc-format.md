@@ -212,7 +212,20 @@ machine (Release build, warm file cache):
 | A cached icon | about 0.04 ms (the file's existence is checked once per session) |
 | Cache size | about 17 KB per item icon, 69 MB if every item's were extracted |
 
+## Refreshing the reference
+
+Since 2026-12-28 the reference items (`itemdb2.json`) come from an install, in Kimikozi's format; `progress.json` is still
+Kimikozi's. After a game update that changes many items, `KfcGameDataTests` fails; refresh the list and commit it:
+
+```
+dotnet run --project tools/EnshroudedSaveEditor.Lab -- refresh-items --out src/EnshroudedSaveEditor.GameData/Reference/itemdb2.json
+```
+
+It holds 4,386 items of the 2026-12-15 build: 890 the old list lacked, and without 30 no longer in the game.
+
 ## Match with the reference
+
+*(Measured in October 2026 against Kimikozi's own item list, before the refresh above.)*
 
 The reference data (Kimikozi's `itemdb2.json`, `progress.json`) is labelled "build of 2026-10-15"; the install is the
 2026-10-20 build. Measured on this machine:
