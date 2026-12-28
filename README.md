@@ -64,7 +64,7 @@ Both map options worked in testing, but not every effect in the game has been ch
 5. Make your changes and click **Save changes**.
 6. Start Enshrouded and load the character.
 
-**Game or saves not found?** The editor finds Enshrouded in any Steam library by itself. Without the game files (or if a game patch makes them unreadable), it uses item and skill data built in from Enshrouded 1.0's launch: items show category symbols instead of their icons, and *Discover all locations* is turned off. The bottom of the character list shows which data is in use. If no characters show up, click **Choose saves folder** and pick the folder that holds your `characterN.ksd` files; the editor remembers it.
+**Game or saves not found?** The editor finds Enshrouded in any Steam library by itself. Without the game files (or if a game patch makes them unreadable), it uses built-in data (items from the December 2026 update, skills from October 2026): items show category symbols instead of their icons, and *Discover all locations* is turned off. The bottom of the character list shows which data is in use. If no characters show up, click **Choose saves folder** and pick the folder that holds your `characterN.ksd` files; the editor remembers it.
 
 <details>
 <summary><b>File locations and uninstalling</b></summary>
