@@ -1,5 +1,7 @@
-@implements IDisposable
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
 @inject EditorService EditorService
+@inject IJSRuntime JS
 
 @{
     var s = EditorService.Current;
@@ -11,7 +13,7 @@
         <div class="who"><b>@s.Name</b>@($" · Level {s.Level} · {s.FileName}")</div>
         <div class="spacer"></div>
         <button class="btn backups" @onclick="() => _showBackups = true">Backups</button>
-        <button class="btn gold save" disabled="@(_running || s.ReadOnly || s.Pending.Count == 0)" @onclick="Save">Save changes</button>
+        <button class="btn gold save" title="Save changes (Ctrl+S)" disabled="@(!CanSave(s))" @onclick="Save">Save changes</button>
     </header>
     <nav class="tabs">
         @foreach (var tab in Tabs)
@@ -77,13 +79,25 @@
         }
     </main>
 
-    @if (s.Pending.Count > 0)
-    {
-        <div class="pending">
-            <span>Unsaved: <b>@string.Join(" · ", s.Pending)</b></span>
+    @* Always there, so the first edit doesn't resize the page. *@
+    <footer class="pending">
+        @if (_showEdits && s.Pending.Count > 0)
+        {
+            <ol class="edits" id="unsaved-edits" reversed>
+                @foreach (var line in s.Pending.Reverse())
+                {
+                    <li>@line</li>
+                }
+            </ol>
+        }
+        <div class="pending-bar">
+            <span class="count @(s.Pending.Count > 0 ? "some" : "")" role="status">@Unsaved(s.Pending.Count)</span>
+            <button class="btn undo" disabled="@(!s.CanUndo)" title="@(s.CanUndo ? $"Undo: {s.Pending[^1]} (Ctrl+Z)" : "Nothing to undo")" @onclick="Undo">Undo</button>
+            <button class="btn show-edits" disabled="@(s.Pending.Count == 0)" aria-expanded="@(_showEdits && s.Pending.Count > 0 ? "true" : "false")"
+                    aria-controls="unsaved-edits" @onclick="() => _showEdits = !_showEdits">@(_showEdits && s.Pending.Count > 0 ? "Hide" : "Show")</button>
             <span class="hint">Nothing touches your save until you press Save changes, and a backup is made first.</span>
         </div>
-    }
+    </footer>
 
     @if (_showBackups)
     {
@@ -100,6 +114,7 @@
 
     private string _tab = Tabs[0];
     private bool _running;
+    private bool _showEdits;
     private bool _showBackups;
     private bool _confirmBack;
     private bool _confirmOverspend;
@@ -115,7 +130,72 @@
         _ = PollGame();
     }
 
-    private void OnChanged() => InvokeAsync(StateHasChanged);
+    private DotNetObjectReference<Editor>? _self;
+    private IJSObjectReference? _keys;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        try
+        {
+            _keys = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/EnshroudedSaveEditor.UI/keys.js");
+            _self = DotNetObjectReference.Create(this);
+            await _keys.InvokeVoidAsync("attach", _self);
+        }
+        catch (JSException)
+        {
+            // The buttons still work, just without shortcuts.
+        }
+    }
+
+    private void OnChanged()
+    {
+        if (EditorService.UnsavedEdits == 0)
+            _showEdits = false;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private static string Unsaved(int edits) => edits switch
+    {
+        0 => "No unsaved edits",
+        1 => "1 unsaved edit",
+        _ => $"{edits} unsaved edits",
+    };
+
+    private bool CanSave(SessionView s) => !_running && !s.ReadOnly && s.Pending.Count > 0;
+
+    /// <summary>Ctrl+Z (keys.js): the same as the Undo button.</summary>
+    [JSInvokable]
+    public void UndoKey()
+    {
+        if (EditorService.IsOpen && EditorService.Current.CanUndo)
+            Undo();
+    }
+
+    /// <summary>Ctrl+S (keys.js): the same as Save changes.</summary>
+    [JSInvokable]
+    public void SaveKey()
+    {
+        if (EditorService.IsOpen && CanSave(EditorService.Current))
+        {
+            Save();
+            StateHasChanged();
+        }
+    }
+
+    private void Undo()
+    {
+        try
+        {
+            EditorService.Undo();
+        }
+        catch (EditRejectedException e)
+        {
+            Notify("error", e.Message);
+            StateHasChanged();
+        }
+    }
 
     /// <summary>Re-checks every few seconds whether Enshrouded is running, which blocks saving.</summary>
     private async Task PollGame()
@@ -217,10 +297,21 @@
 
     private void Discard() => EditorService.Close();
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         EditorService.Changed -= OnChanged;
         _stop.Cancel();
         _stop.Dispose();
+        _self?.Dispose();
+        if (_keys is null)
+            return;
+        try
+        {
+            await _keys.InvokeVoidAsync("detach");
+            await _keys.DisposeAsync();
+        }
+        catch (Exception e) when (e is JSDisconnectedException or JSException or ObjectDisposedException)
+        {
+        }
     }
 }

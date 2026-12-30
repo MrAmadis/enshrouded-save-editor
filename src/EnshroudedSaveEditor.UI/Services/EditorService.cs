@@ -30,7 +30,7 @@ public sealed record EditorOptions(IReadOnlyList<string> SaveRoots, string AppDa
 /// <summary>
 /// Everything the screens do: list characters, open one, edit it through the Core editors, undo, and save with a
 /// backup. Every edit returns the new <see cref="SessionView"/>, adds one line to its <see cref="SessionView.Pending"/>
-/// and raises <see cref="Changed"/>. A rejected edit throws <see cref="EditRejectedException"/> with a message for the
+/// (or changes the last one, when it sets the same thing again) and raises <see cref="Changed"/>. A rejected edit throws <see cref="EditRejectedException"/> with a message for the
 /// user and changes nothing (no-op edits are rejected with "Already …"; the UI disables controls already at a value).
 /// Using the session before <see cref="Open"/> throws <see cref="InvalidOperationException"/>.
 /// </summary>
@@ -47,6 +47,7 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
     private readonly LinkedList<UndoStep> _undo = new();
     private SaveSession? _session;
     private IReadOnlyList<CatalogEntryView>? _catalog;
+    private IReadOnlyList<GemView>? _gems;
 
     public event Action? Changed;
 
@@ -253,7 +254,7 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
     {
         var old = s.Character.Name;
         new CharacterEditor(s).SetName(name);
-        return ChangeLog.Name(old, s.Character.Name);
+        return Change.Of("name", old, s.Character.Name, ChangeLog.Name);
     });
 
     /// <summary>1 to the game's level cap.</summary>
@@ -261,14 +262,14 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
     {
         var old = s.Player.Level;
         new CharacterEditor(s).SetLevel(level, Data.LevelCap);
-        return ChangeLog.Level(old, level);
+        return Change.Of("level", (int)old, level, (a, b) => ChangeLog.Level((uint)a, b));
     });
 
     public SessionView SetXp(long xp) => Edit(s =>
     {
         var old = s.Player.Xp;
         new CharacterEditor(s).SetXp(xp);
-        return ChangeLog.Xp(old, xp);
+        return Change.Of("xp", (long)old, xp, (a, b) => ChangeLog.Xp((uint)a, b));
     });
 
     // Map
@@ -316,7 +317,7 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
         var rec = inventory.At(r);
         var old = rec?.Count ?? 0;
         inventory.SetCount(r, count);
-        return ChangeLog.Stack(ItemName(rec!.ItemId), old, count);
+        return ItemChange("count", r, rec!, (int)old, count, ChangeLog.Stack);
     });
 
     public SessionView SetItemLevel(ItemRef r, int level) => Edit(s =>
@@ -325,7 +326,7 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
         var rec = inventory.At(r);
         var old = rec?.Level ?? 0;
         inventory.SetItemLevel(r, level);
-        return ChangeLog.ItemLevel(ItemName(rec!.ItemId), old, level);
+        return ItemChange("level", r, rec!, (int)old, level, ChangeLog.ItemLevel);
     });
 
     public SessionView SetRarity(ItemRef r, Rarity rarity) => Edit(s =>
@@ -334,7 +335,8 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
         var rec = inventory.At(r);
         var old = rec?.Rarity ?? default;
         inventory.SetRarity(r, rarity);
-        return ChangeLog.ItemRarity(ItemName(rec!.ItemId), (Rarity)old.Rarity, rarity, old.Extra, rec.Rarity!.Value.Extra);
+        return ItemChange("rarity", r, rec!, old, rec!.Rarity!.Value,
+            (name, a, b) => ChangeLog.ItemRarity(name, (Rarity)a.Rarity, (Rarity)b.Rarity, a.Extra, b.Extra));
     });
 
     /// <summary>Sets how many enhancements an item has; its level follows (<see cref="InventoryEditor.SetEnhancements"/>).</summary>
@@ -344,8 +346,31 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
         var rec = inventory.At(r);
         var old = rec?.Rarity?.Extra ?? 0;
         inventory.SetEnhancements(r, enhancements);
-        return ChangeLog.Enhancements(ItemName(rec!.ItemId), old, enhancements);
+        return ItemChange("enhancements", r, rec!, (int)old, enhancements, ChangeLog.Enhancements);
     });
+
+    /// <summary>Puts a gem into a weapon's gem slot, or changes the level of the one there (<see cref="InventoryEditor.SetGem"/>).</summary>
+    public SessionView SetGem(ItemRef r, uint gemId, int level) => Edit(s => GemChange(s, r, i => i.SetGem(r, gemId, level)));
+
+    /// <summary>Empties a weapon's gem slot (<see cref="InventoryEditor.RemoveGem"/>).</summary>
+    public SessionView RemoveGem(ItemRef r) => Edit(s => GemChange(s, r, i => i.RemoveGem(r)));
+
+    private Change GemChange(SaveSession s, ItemRef r, Action<InventoryEditor> apply)
+    {
+        var inventory = Inventory(s);
+        var rec = inventory.At(r);
+        var old = rec?.Gem ?? default;
+        apply(inventory);
+        (string?, int) Named((uint GemId, byte Level) g) => (g.GemId == 0 ? null : GemName(g.GemId), g.Level);
+        return ItemChange("gem", r, rec!, old, rec!.Gem!.Value, (name, a, b) => ChangeLog.Gem(name, Named(a), Named(b)));
+    }
+
+    /// <summary>An edit that sets one of an item's values (<see cref="Change.Of"/>).</summary>
+    private Change ItemChange<T>(string what, ItemRef r, ItemRecord rec, T from, T to, Func<string, T, T, string> words) where T : notnull
+    {
+        var name = ItemName(rec.ItemId);
+        return Change.Of((what, r, rec.ItemId), from, to, (a, b) => words(name, a, b));
+    }
 
     public SessionView SetDurability(ItemRef r, uint current, uint max) => Edit(s =>
     {
@@ -353,7 +378,7 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
         var rec = inventory.At(r);
         var old = rec?.Durability ?? default;
         inventory.SetDurability(r, current, max);
-        return ChangeLog.Durability(ItemName(rec!.ItemId), old, (current, max));
+        return ItemChange("durability", r, rec!, old, (current, max), ChangeLog.Durability);
     });
 
     public SessionView RemoveItem(ItemRef r) => Edit(s =>
@@ -478,6 +503,24 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
                 .AsReadOnly();
     }
 
+    /// <summary>Every weapon gem, by name, for the gem slot's list. Built once.</summary>
+    public IReadOnlyList<GemView> Gems()
+    {
+        lock (_lock)
+            return _gems ??= Data.Items.All
+                .Where(i => i.Category == ItemCategory.WeaponGem)
+                .Select(i => Gem(i.Id))
+                .OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList()
+                .AsReadOnly();
+    }
+
+    private GemView Gem(uint id)
+    {
+        var info = Data.Items.Find(id);
+        return new GemView(id, GemName(id), info?.BaseRarity, ItemText.GemEffect(info?.Description ?? ""), icons.ItemIcon(id, info));
+    }
+
     /// <summary>An item as the Add item browser lists it, with the levels it may take (<see cref="InventoryLayout.LevelRange"/>).</summary>
     private CatalogEntryView CatalogEntry(ItemInfo i)
     {
@@ -559,11 +602,12 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
     }
 
     /// <summary>
-    /// Applies one edit: refuses read-only sessions, snapshots the records for <see cref="Undo"/>, and logs the line
-    /// <paramref name="apply"/> returns. The editors check everything before they change anything, so a rejection
+    /// Applies one edit: refuses read-only sessions, snapshots the records for <see cref="Undo"/>, and logs the change
+    /// <paramref name="apply"/> returns. Setting the same thing again right away joins the last edit, for the log and for
+    /// <see cref="Undo"/>; when that takes it back to where it started, the last edit goes and its snapshot is put back. The editors check everything before they change anything, so a rejection
     /// leaves the session as it was; any other failure puts the snapshot back before it propagates.
     /// </summary>
-    private SessionView Edit(Func<SaveSession, string> apply)
+    private SessionView Edit(Func<SaveSession, Change> apply)
     {
         lock (_lock)
         {
@@ -571,20 +615,37 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
             if (session.ReadOnly)
                 throw new EditRejectedException($"This save is read-only: {session.ReadOnlyReason}");
             var before = session.Snapshot();
-            string line;
+            Change change;
             try
             {
-                line = apply(session);
+                change = apply(session);
             }
             catch (Exception e) when (e is not EditRejectedException)
             {
                 session.Restore(before);
                 throw;
             }
-            _undo.AddLast(new UndoStep(before, _log.Count));
-            if (_undo.Count > UndoDepth)
-                _undo.RemoveFirst();
-            _log.Add(line);
+            // Only with an edit that can still be undone, so the joined one can be too.
+            if (_undo.Last is { } step && step.Value.PendingCount == _log.Count - 1 && _log.Last is { } last && last.Continues(change))
+            {
+                _log.TruncateTo(step.Value.PendingCount);
+                if (last.Then(change) is { } joined)
+                {
+                    _log.Add(joined);
+                }
+                else
+                {
+                    session.Restore(step.Value.Before);
+                    _undo.RemoveLast();
+                }
+            }
+            else
+            {
+                _undo.AddLast(new UndoStep(before, _log.Count));
+                if (_undo.Count > UndoDepth)
+                    _undo.RemoveFirst();
+                _log.Add(change);
+            }
         }
         Changed?.Invoke();
         return Current;
@@ -595,6 +656,8 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
     private SkillsEditor Skills(SaveSession s) => new(s, Data.Tree, Data.Rewards);
 
     private string ItemName(uint id) => Data.Items.Find(id)?.Name ?? UnknownItem(id);
+
+    private string GemName(uint id) => Data.Items.Find(id)?.Name ?? $"Unknown gem {id:x8}";
 
     private static string UnknownItem(uint id) => $"Unknown item {id:x8}";
 
@@ -737,6 +800,8 @@ public sealed class EditorService(EditorOptions options, GameDataProvider game, 
             rec.ItemId, info?.Name ?? UnknownItem(rec.ItemId), info?.Category, own ?? info?.BaseRarity, rec.Count, MaxStack(info),
             rec.Level, levels?.Min, levels?.Max, info?.FixedLevel ?? false, rec.Durability?.Current, rec.Durability?.Max,
             info is not null, icons.ItemIcon(rec.ItemId, info), rec.Rarity is not null,
-            rec.Rarity?.Extra ?? 0, most, most > 0 ? info!.Perks : []);
+            rec.Rarity?.Extra ?? 0, most, most > 0 ? info!.Perks : [], rec.Gem is not { } gem ? null : new GemSlotView(
+                InventoryLayout.GemSlotOpen(info, (Rarity)(rec.Rarity?.Rarity ?? 0), rec.Rarity?.Extra ?? 0),
+                gem.GemId == 0 ? null : Gem(gem.GemId), gem.Level));
     }
 }

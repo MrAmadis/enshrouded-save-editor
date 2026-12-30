@@ -21,6 +21,7 @@ A save editor for Enshrouded 1.0 characters, styled like the game. Pick a charac
 **Inventory**
 - Add any item in the game, one or several at once: browse by category, search by name or filter by rarity, with the game's own icons
 - Change stack sizes, and the level, durability, rarity and enhancements of gear (the upgrades that cost Runes and Legendary Runes), with what each one does
+- Put gems into weapons with a gem slot, change their level or take them out (not checked in the game yet)
 - Drag and drop to move, swap, equip and unequip. Only the slots an item fits will take it.
 
 **Skills**
@@ -28,6 +29,9 @@ A save editor for Enshrouded 1.0 characters, styled like the game. Pick a charac
 - Learn, rank up and unlearn with a click, or **Refund all** to get every point back
 - Unlearning a skill that others depend on unlearns those too, after asking
 - The game's points budget applies: the game resets a skill tree that spends more points than the character has earned, so the editor warns before saving that
+
+**Everywhere**
+- **Undo** (Ctrl+Z) takes back the last edit, **Show** lists every unsaved one, and Ctrl+S saves
 
 **Map** (experimental)
 - **Clear fog of war:** reveal the whole map
@@ -109,7 +113,7 @@ The release exe is a self-contained single file:
 ```powershell
 dotnet publish src/EnshroudedSaveEditor.App -c Release -r win-x64 --self-contained `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:EnableCompressionInSingleFile=true -p:Version=1.0.3 -o artifacts/publish
+  -p:EnableCompressionInSingleFile=true -p:Version=1.0.4 -o artifacts/publish
 ```
 
 **Layout**

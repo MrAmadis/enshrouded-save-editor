@@ -26,10 +26,21 @@ public sealed record CharacterView(
 /// <param name="MaxEnhancements">The most it may have at its rarity (<see cref="InventoryLayout.MaxEnhancements"/>); 0 when it
 /// can't be enhanced.</param>
 /// <param name="Perks">What the enhancements unlock, in order; empty when it can't be enhanced.</param>
+/// <param name="GemSlot">The weapon's gem slot; null when the record has none.</param>
 public sealed record ItemView(
     uint Id, string Name, ItemCategory? Category, Rarity? Rarity, int Count, int MaxStack, int? Level, int? MinLevel, int? MaxLevel,
     bool FixedLevel, uint? Durability, uint? MaxDurability, bool Known, string IconUrl, bool HasRarity,
-    int Enhancements, int MaxEnhancements, IReadOnlyList<ItemPerk> Perks);
+    int Enhancements, int MaxEnhancements, IReadOnlyList<ItemPerk> Perks, GemSlotView? GemSlot);
+
+/// <summary>A weapon's gem slot.</summary>
+/// <param name="Open">Whether a gem can go in (<see cref="InventoryLayout.GemSlotOpen"/>); a closed slot may still hold one.</param>
+/// <param name="Gem">Null when the slot is empty.</param>
+public sealed record GemSlotView(bool Open, GemView? Gem, int Level);
+
+/// <summary>A weapon gem.</summary>
+/// <param name="Name">"Unknown gem {id:x8}" for one missing from the game data.</param>
+/// <param name="Effect">What it does (<see cref="ItemText.GemEffect"/>); empty when unknown.</param>
+public sealed record GemView(uint Id, string Name, Rarity? Rarity, string Effect, string IconUrl);
 
 /// <summary>
 /// One slot: an Inventory or Extra slot, or an Equipped position (<see cref="ItemRef"/>). <paramref name="Item"/> is null

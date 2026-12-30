@@ -155,18 +155,25 @@ public sealed class ShellTests : IDisposable
         var editor = Start();
         editor.Open(C(2));
         var cut = _ctx.Render<Editor>();
-        Assert.Empty(cut.FindAll(".pending"));
+        Assert.Equal("No unsaved edits", cut.Find(".pending .count").TextContent);
+        Assert.True(cut.Find(".pending .undo").HasAttribute("disabled"));
+        Assert.True(cut.Find(".pending .show-edits").HasAttribute("disabled"));
 
         editor.SetLevel(10);
         editor.SetName("Zed");
 
         cut.WaitForAssertion(() =>
         {
-            var bar = cut.Find(".pending").TextContent;
-            Assert.Contains("Unsaved:", bar);
-            Assert.Contains("Level 7 → 10", bar);
-            Assert.Contains(" · ", bar);
+            Assert.Equal("2 unsaved edits", cut.Find(".pending .count").TextContent);
+            Assert.Equal("Undo: Name Amadis → Zed (Ctrl+Z)", cut.Find(".pending .undo").GetAttribute("title"));
         });
+        Assert.Empty(cut.FindAll(".pending .edits"));                      // one line until asked for
+        cut.Find(".pending .show-edits").Click();
+        Assert.Equal(["Name Amadis → Zed", "Level 7 → 10"], cut.FindAll(".pending .edits li").Select(l => l.TextContent));
+        Assert.Equal("true", cut.Find(".pending .show-edits").GetAttribute("aria-expanded"));
+
+        cut.Find(".pending .undo").Click();
+        cut.WaitForAssertion(() => Assert.Equal("1 unsaved edit", cut.Find(".pending .count").TextContent));
         Assert.False(cut.Find("button.save").HasAttribute("disabled"));
     }
 
@@ -183,7 +190,58 @@ public sealed class ShellTests : IDisposable
         Assert.Equal("Saved. Backup kept.", cut.Find(".banner").TextContent.Trim());
         Assert.Empty(editor.Current.Pending);
         Assert.Single(editor.Backups());
-        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".pending")));
+        cut.WaitForAssertion(() => Assert.Equal("No unsaved edits", cut.Find(".pending .count").TextContent));
+    }
+
+    // keys.js calls these; which keys and when is its business.
+    [Fact]
+    public async Task Shortcuts_undo_and_save()
+    {
+        var editor = Start();
+        editor.Open(C(2));
+        var cut = _ctx.Render<Editor>();
+
+        await cut.InvokeAsync(() => { cut.Instance.UndoKey(); cut.Instance.SaveKey(); });   // nothing to do: nothing happens
+        Assert.Empty(cut.FindAll(".banner"));
+        Assert.Empty(editor.Backups());
+
+        editor.SetLevel(10);
+        editor.SetName("Zed");
+        await cut.InvokeAsync(cut.Instance.UndoKey);
+        Assert.Equal(["Level 7 → 10"], editor.Current.Pending);
+        await cut.InvokeAsync(cut.Instance.SaveKey);
+        Assert.Equal("Saved. Backup kept.", cut.Find(".banner").TextContent.Trim());
+        Assert.Single(editor.Backups());
+    }
+
+    [Fact]
+    public async Task Ctrl_S_doesnt_save_while_the_game_runs()
+    {
+        _probe.Game = true;
+        var editor = Start();
+        editor.Open(C(2));
+        editor.SetLevel(10);
+        var cut = _ctx.Render<Editor>();
+
+        await cut.InvokeAsync(cut.Instance.SaveKey);
+        Assert.Single(editor.Current.Pending);
+        Assert.Empty(editor.Backups());
+    }
+
+    // dialog.js keeps the keyboard inside, from the first render until the dialog goes.
+    [Fact]
+    public async Task A_dialog_is_modal_and_hands_the_keyboard_to_its_script()
+    {
+        var keys = _ctx.JSInterop.SetupModule("./_content/EnshroudedSaveEditor.UI/dialog.js");
+        keys.Mode = JSRuntimeMode.Loose;
+        var editor = Start();
+        editor.Open(C(2));
+        var cut = _ctx.Render<BackupsDialog>();
+
+        Assert.Equal("true", cut.Find("[role=dialog]").GetAttribute("aria-modal"));
+        Assert.Single(keys.Invocations["open"]);
+        await _ctx.DisposeComponentsAsync();
+        Assert.Single(keys.Invocations["close"]);
     }
 
     [Fact]

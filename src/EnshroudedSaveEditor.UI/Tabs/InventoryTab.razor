@@ -6,7 +6,7 @@
 
 @{
     var s = EditorService.Current;
-    // In-place edits (count, level, rarity, enhancements, durability) work on any located inventory; adding, moving and removing
+    // In-place edits (count, level, rarity, enhancements, gem, durability) work on any located inventory; adding, moving and removing
     // need a Full one. The service's own message says why they're off.
     var canEdit = !s.ReadOnly && s.Inventory != InventoryStatus.NotFound;
     var canMove = !s.ReadOnly && s.Inventory == InventoryStatus.Full;
@@ -101,7 +101,7 @@ else
             }
         </section>
 
-        <aside class="panel detail">
+        <aside class="panel detail" data-scrolls>
             @if (selected is { Item: { } item } sel)
             {
                 <div class="ph"><h4>Selected</h4><span class="where">@ItemText.Where(s, sel.Ref)</span></div>
@@ -112,73 +112,125 @@ else
                         <div class="sub">@ItemText.Category(item.Category)@if (item.Rarity is { } rarity) {<text> · </text><span class="@ItemText.RarityColor(rarity)">@rarity</span>}</div>
                     </div>
                 </div>
-                <div @key="sel.Ref">
-                    @if (ItemText.IsStack(item))
+                var picking = _pickingGem && item.GemSlot is { Open: true };
+                <div class="detail-body @(picking ? "picking" : "")">
+                    @if (picking)
                     {
-                        <div class="field stack">
-                            <label>Stack</label>
-                            <Stepper Value="item.Count" Min="1" Max="item.MaxStack" ShowMax="true" Disabled="!canEdit"
-                                     Chips="StackChips(item.MaxStack)" OnCommit="v => SetCount(sel.Ref, item, v)" />
-                        </div>
+                        @* Over the fields, which keep their height, so the panel doesn't change size. *@
+                        <GemPicker Gems="EditorService.Gems()" Current="item.GemSlot!.Gem?.Id" OnPick="g => PickGem(sel.Ref, item.GemSlot, g)" OnCancel="CloseGems" />
                     }
-                    @if (item.Level is { } level)
-                    {
-                        <div class="field level">
-                            <label>Level</label>
-                            @if (item.FixedLevel)
-                            {
-                                <div class="fixed-level"><span class="value">@level</span><span class="max">@ItemText.SetByGame(item.MinLevel ?? level, level)</span></div>
-                            }
-                            else
-                            {
-                                // An unknown item has no range: 1 to the gear cap.
-                                var (lo, hi) = (item.MinLevel ?? 1, item.MaxLevel ?? InventoryLayout.MaxItemLevel);
-                                <Stepper Value="level" Min="lo" Max="hi" Note="@ItemText.Levels(lo, hi)" Disabled="!canEdit"
-                                         OnCommit="v => SetLevel(sel.Ref, level, v)" />
-                            }
-                        </div>
-                    }
-                    @if (item.HasRarity)
-                    {
-                        <div class="field rarity">
-                            <label>Rarity</label>
-                            <select value="@item.Rarity" disabled="@(!canEdit)" @onchange="e => SetRarity(sel.Ref, item, e)">
-                                @foreach (var r in Enum.GetValues<Rarity>())
+                    <div class="fields" @key="sel.Ref">
+                        <div class="field-columns">
+                            <div>
+                                @if (ItemText.IsStack(item))
                                 {
-                                    <option value="@r">@r</option>
+                                    <div class="field stack">
+                                        <label>Stack</label>
+                                        <Stepper Value="item.Count" Min="1" Max="item.MaxStack" ShowMax="true" Disabled="!canEdit"
+                                                 Chips="StackChips(item.MaxStack)" OnCommit="v => SetCount(sel.Ref, item, v)" />
+                                    </div>
                                 }
-                            </select>
+                                @if (item.Level is { } level)
+                                {
+                                    <div class="field level">
+                                        <label>Level</label>
+                                        @if (item.FixedLevel)
+                                        {
+                                            <div class="fixed-level"><span class="value">@level</span><span class="max">@ItemText.SetByGame(item.MinLevel ?? level, level)</span></div>
+                                        }
+                                        else
+                                        {
+                                            // An unknown item has no range: 1 to the gear cap.
+                                            var (lo, hi) = (item.MinLevel ?? 1, item.MaxLevel ?? InventoryLayout.MaxItemLevel);
+                                            <Stepper Value="level" Min="lo" Max="hi" Note="@ItemText.Levels(lo, hi)" Disabled="!canEdit"
+                                                     OnCommit="v => SetLevel(sel.Ref, level, v)" />
+                                        }
+                                    </div>
+                                }
+                                @if (item.HasRarity)
+                                {
+                                    <div class="field rarity">
+                                        <label>Rarity</label>
+                                        <select value="@item.Rarity" disabled="@(!canEdit)" @onchange="e => SetRarity(sel.Ref, item, e)">
+                                            @foreach (var r in Enum.GetValues<Rarity>())
+                                            {
+                                                <option value="@r">@r</option>
+                                            }
+                                        </select>
+                                    </div>
+                                }
+                                @if (item.GemSlot is { } slot)
+                                {
+                                    <div class="field gem">
+                                        <div class="gem-head">
+                                            <label>Gem</label>
+                                            @if (slot.Gem is not null)
+                                            {
+                                                <button class="btn change-gem" disabled="@(!canEdit || !slot.Open)" @onclick="() => _pickingGem = true" @ref="_gemButton">Change</button>
+                                                <button class="btn danger remove-gem" disabled="@(!canEdit)" title="Empties the slot. The gem isn't put in the backpack." @onclick="() => RemoveGem(sel.Ref)">Remove</button>
+                                            }
+                                        </div>
+                                        @if (slot.Gem is { } gem)
+                                        {
+                                            <div class="gem-in">
+                                                <span class="slot @ItemText.RarityClass(gem.Rarity)"><img class="icon" src="@gem.IconUrl" alt="" /></span>
+                                                <span class="t"><b>@gem.Name</b><small title="@gem.Effect">@gem.Effect</small></span>
+                                            </div>
+                                            <Stepper Value="slot.Level" Min="1" Max="InventoryLayout.MaxItemLevel" Note="@ItemText.Levels(1, InventoryLayout.MaxItemLevel)"
+                                                     Disabled="!canEdit || !slot.Open" OnCommit="v => SetGem(sel.Ref, slot, gem.Id, (int)v)" />
+                                        }
+                                        else if (slot.Open)
+                                        {
+                                            <button class="btn change-gem" disabled="@(!canEdit)" @onclick="() => _pickingGem = true" @ref="_gemButton">Choose a gem</button>
+                                        }
+                                        @if (!slot.Open)
+                                        {
+                                            <p class="muted gem-closed">The slot is closed: it needs @item.MaxEnhancements of @item.MaxEnhancements enhancements.</p>
+                                            <button class="btn open-gem-slot" disabled="@(!canEdit)" @onclick="() => SetEnhancements(sel.Ref, item, item.MaxEnhancements)">Set @item.MaxEnhancements enhancements</button>
+                                        }
+                                    </div>
+                                }
+                                else if (item is { Category: ItemCategory.Weapons, MaxEnhancements: > 0 })
+                                {
+                                    <div class="field gem">
+                                        <label>Gem</label>
+                                        <p class="muted no-gem-slot">This weapon has no gem slot.</p>
+                                    </div>
+                                }
+                            </div>
+                            <div>
+                                @if (item.MaxEnhancements > 0)
+                                {
+                                    <div class="field enhancements">
+                                        <label>Enhancements</label>
+                                        <Stepper Value="item.Enhancements" Min="0" Max="item.MaxEnhancements" ShowMax="true" Disabled="!canEdit"
+                                                 OnCommit="v => SetEnhancements(sel.Ref, item, v)" />
+                                        <EnhancementList Perks="item.Perks" Active="item.Enhancements" Rarity="item.Rarity ?? Rarity.Common" />
+                                    </div>
+                                }
+                                @if (item.Durability is { } current && item.MaxDurability is { } max)
+                                {
+                                    <div class="field durability">
+                                        <label>Durability</label>
+                                        <span class="pair">
+                                            <NumberField Value="current" Min="0" Max="max" Disabled="!canEdit" OnCommit="v => SetDurability(sel.Ref, current, max, (uint)v, max)" />
+                                            <span class="muted">/</span>
+                                            <NumberField Value="max" Min="1" Max="uint.MaxValue" Disabled="!canEdit"
+                                                         OnCommit="v => SetDurability(sel.Ref, current, max, Math.Min(current, (uint)v), (uint)v)" />
+                                        </span>
+                                    </div>
+                                }
+                            </div>
                         </div>
-                    }
-                    @if (item.MaxEnhancements > 0)
-                    {
-                        <div class="field enhancements">
-                            <label>Enhancements</label>
-                            <Stepper Value="item.Enhancements" Min="0" Max="item.MaxEnhancements" ShowMax="true" Disabled="!canEdit"
-                                     OnCommit="v => SetEnhancements(sel.Ref, item, v)" />
-                            <EnhancementList Perks="item.Perks" Active="item.Enhancements" Rarity="item.Rarity ?? Rarity.Common" />
-                        </div>
-                    }
-                    @if (item.Durability is { } current && item.MaxDurability is { } max)
-                    {
-                        <div class="field durability">
-                            <label>Durability</label>
-                            <span class="pair">
-                                <NumberField Value="current" Min="0" Max="max" Disabled="!canEdit" OnCommit="v => SetDurability(sel.Ref, current, max, (uint)v, max)" />
-                                <span class="muted">/</span>
-                                <NumberField Value="max" Min="1" Max="uint.MaxValue" Disabled="!canEdit"
-                                             OnCommit="v => SetDurability(sel.Ref, current, max, Math.Min(current, (uint)v), (uint)v)" />
-                            </span>
-                        </div>
-                    }
-                    @if (sel.Ref.Kind == ContainerKind.Equipped)
-                    {
-                        <button class="btn unequip" disabled="@(!canMove)" title="@moveOff" @onclick="() => Unequip(sel.Ref)">Unequip</button>
-                    }
-                    else
-                    {
-                        <button class="btn danger remove" disabled="@(!canMove)" title="@moveOff" @onclick="() => Remove(sel.Ref)">Remove from backpack</button>
-                    }
+                        @if (sel.Ref.Kind == ContainerKind.Equipped)
+                        {
+                            <button class="btn unequip" disabled="@(!canMove)" title="@moveOff" @onclick="() => Unequip(sel.Ref)">Unequip</button>
+                        }
+                        else
+                        {
+                            <button class="btn danger remove" disabled="@(!canMove)" title="@moveOff" @onclick="() => Remove(sel.Ref)">Remove from backpack</button>
+                        }
+                    </div>
                 </div>
             }
             else
@@ -209,6 +261,8 @@ else
     private ItemRef? _drag;
     private string? _error;
     private bool _adding;
+    private bool _pickingGem, _focusGemButton;
+    private ElementReference _gemButton;
     private ItemRef? _addTarget;
 
     private const string FitModule = "./_content/EnshroudedSaveEditor.UI/fit.js";
@@ -225,6 +279,11 @@ else
             return;
         try
         {
+            if (_focusGemButton)
+            {
+                _focusGemButton = false;
+                await _gemButton.FocusAsync(preventScroll: true);
+            }
             _fit ??= await JS.InvokeAsync<IJSObjectReference>("import", FitModule);
             if (_fitted)
             {
@@ -244,6 +303,7 @@ else
     private void OnChanged()
     {
         _error = null;
+        _pickingGem = false;
         InvokeAsync(StateHasChanged);
     }
 
@@ -285,7 +345,11 @@ else
                    OnSelect="() => Select(slot.Ref)" OnAdd="() => OpenAdd(slot.Ref)"
                    OnDragStart="() => _drag = slot.Ref" OnDragEnd="() => _drag = null" OnDrop="() => Drop(slot.Ref)" />;
 
-    private void Select(ItemRef r) => _selected = r;
+    private void Select(ItemRef r)
+    {
+        _selected = r;
+        _pickingGem = false;
+    }
 
     private void OpenAdd(ItemRef? target)
     {
@@ -300,7 +364,7 @@ else
     private void Added(ItemRef added)
     {
         _adding = false;
-        _selected = added;
+        Select(added);
         _error = null;
     }
 
@@ -312,7 +376,7 @@ else
         if (from is not { } f || f == to)
             return;
         if (Try(() => EditorService.MoveItem(f, to)))
-            _selected = to;
+            Select(to);
     }
 
     /// <summary>The item goes to the first free backpack slot and stays selected there.</summary>
@@ -358,6 +422,29 @@ else
         if (enhancements != item.Enhancements)
             Try(() => EditorService.SetEnhancements(r, (int)enhancements));
     }
+
+    private void SetGem(ItemRef r, GemSlotView slot, uint gem, int level)
+    {
+        if ((gem, level) != (slot.Gem?.Id, slot.Level))
+            Try(() => EditorService.SetGem(r, gem, level));
+    }
+
+    /// <summary>The new gem keeps the old one's level, or else starts at the character's.</summary>
+    private void PickGem(ItemRef r, GemSlotView slot, GemView gem)
+    {
+        var level = slot.Gem is null ? Math.Clamp(EditorService.Current.Level, 1, InventoryLayout.MaxItemLevel) : slot.Level;
+        SetGem(r, slot, gem.Id, level);
+        CloseGems();
+    }
+
+    /// <summary>Back to the item's fields, with the focus on the button that opened the list.</summary>
+    private void CloseGems()
+    {
+        _pickingGem = false;
+        _focusGemButton = true;
+    }
+
+    private void RemoveGem(ItemRef r) => Try(() => EditorService.RemoveGem(r));
 
     private void SetDurability(ItemRef r, uint oldCurrent, uint oldMax, uint current, uint max)
     {

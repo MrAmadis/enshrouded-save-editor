@@ -28,7 +28,7 @@
                 }
                 @if (_message is not null)
                 {
-                    <p class="tip-message">@_message</p>
+                    <p class="tip-message" role="alert">@_message</p>
                 }
             </div>
         }
@@ -61,14 +61,13 @@
 
         <section class="panel">
             <h3>Reskill</h3>
-            <input type="text" class="find" placeholder="Find a skill…" @onchange="OnFind" />
+            <input type="search" class="find" placeholder="Find a skill…" @onchange="OnFind" />
             @if (_findMiss)
             {
                 <div class="field-error find-miss">No skill has that name.</div>
             }
             <div class="reskill-buttons">
                 <button class="btn danger refund-all" disabled="@s.ReadOnly" @onclick="AskRefund">Refund all</button>
-                <button class="btn undo" disabled="@s.ReadOnly" @onclick="Undo">Undo</button>
             </div>
             <p class="muted note">Refund all clears the tree back to the Sparks and returns every point. You then rebuild by clicking nodes.</p>
         </section>
@@ -126,7 +125,14 @@
 
     private Task Fit() => _tree?.FitAsync() ?? Task.CompletedTask;
 
-    private void OnChanged() => InvokeAsync(StateHasChanged);
+    /// <summary>Any change (an edit here, undo, reload) answers an open question and drops the last refusal.</summary>
+    private void OnChanged()
+    {
+        _error = null;
+        _confirmRefund = false;
+        _confirmUnlearn = null;
+        InvokeAsync(StateHasChanged);
+    }
 
     private static int Rank(SkillNodeView n) => n.Type == SkillNodeType.Spark ? 1 : n.Rank;
 
@@ -213,13 +219,6 @@
     {
         _confirmRefund = false;
         Run(() => EditorService.RefundAll());
-    }
-
-    private void Undo()
-    {
-        _confirmRefund = false;
-        _confirmUnlearn = null;
-        Run(() => EditorService.Undo());
     }
 
     private void Run(Action edit)

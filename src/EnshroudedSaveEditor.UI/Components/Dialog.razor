@@ -1,0 +1,63 @@
+@* A modal dialog. dialog.js keeps the keyboard inside it and presses its ".btn.close" on Esc; the element marked
+   data-autofocus gets the focus first. *@
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="dialog-backdrop" @onclick="OnBackdrop">
+    <div class="dialog panel @Class" role="dialog" aria-modal="true" aria-label="@Label" tabindex="-1" @onclick:stopPropagation="true" @ref="_dialog">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+    /// <summary>Scale the dialog with the window (fit.js); its own size doesn't change, so one hand-over is enough.</summary>
+    [Parameter] public bool Fitted { get; set; }
+    /// <summary>A click beside the dialog; unset, it does nothing.</summary>
+    [Parameter] public EventCallback OnBackdrop { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private ElementReference _dialog;
+    private IJSObjectReference? _fit, _keys;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        try
+        {
+            _keys = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/EnshroudedSaveEditor.UI/dialog.js");
+            await _keys.InvokeVoidAsync("open", _dialog);
+            if (!Fitted)
+                return;
+            _fit = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/EnshroudedSaveEditor.UI/fit.js");
+            await _fit.InvokeVoidAsync("attach", _dialog, "dialog");
+        }
+        catch (JSException)
+        {
+            // The dialog still works with the mouse, at its natural size.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_keys is not null)
+            {
+                await _keys.InvokeVoidAsync("close");
+                await _keys.DisposeAsync();
+            }
+            if (_fit is not null)
+            {
+                await _fit.InvokeVoidAsync("detach", _dialog);
+                await _fit.DisposeAsync();
+            }
+        }
+        catch (Exception e) when (e is JSDisconnectedException or JSException or ObjectDisposedException)
+        {
+        }
+    }
+}

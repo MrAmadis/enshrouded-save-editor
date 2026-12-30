@@ -1,7 +1,6 @@
 @inject EditorService EditorService
 
-<div class="dialog-backdrop" @onclick="OnClose">
-    <div class="dialog panel" @onclick:stopPropagation="true" role="dialog" aria-label="Backups">
+<Dialog Label="Backups" OnBackdrop="OnClose">
         <h3>Backups of this character</h3>
         <p class="muted">A backup is made every time you save or restore. Restoring puts the backup in place of the current file (which is backed up first).</p>
         @if (_error is not null)
@@ -31,8 +30,7 @@
             }
         </ul>
         <div class="dialog-actions"><button class="btn close" @onclick="OnClose">Close</button></div>
-    </div>
-</div>
+</Dialog>
 
 @code {
     [Parameter] public EventCallback OnClose { get; set; }

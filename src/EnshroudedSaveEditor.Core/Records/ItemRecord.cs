@@ -6,7 +6,7 @@ namespace EnshroudedSaveEditor.Core.Records;
 /// One item record inside <c>player_character</c>: <c>[u8 slot][u32 item id][u16 count][u8 field flags]</c>,
 /// then the optional fields in bit order (layout from Kimikozi's lib/pc.js, MIT; see THIRD_PARTY.md):
 /// bit 0 u8 level; bit 1 u32 durability, u32 max; bit 2 8 unknown bytes; bit 3 4-byte transmog reference;
-/// bit 4 u8 rarity, u8 extra; bit 5 gem socket <c>[u32 gem id][u8 marker]</c>. Bits 6-7 have no known size.
+/// bit 4 u8 rarity, u8 extra; bit 5 gem socket <c>[u32 gem id][u8 gem level]</c>. Bits 6-7 have no known size.
 /// <see cref="Flags"/> is derived from which optional fields are set, so the two can't disagree.
 /// </summary>
 public sealed class ItemRecord
@@ -43,7 +43,7 @@ public sealed class ItemRecord
     public (byte Rarity, byte Extra)? Rarity { get; set; }
 
     /// <summary>Bit 5: gem socket; all zero when empty.</summary>
-    public (uint GemId, byte Marker)? Gem { get; set; }
+    public (uint GemId, byte Level)? Gem { get; set; }
 
     public byte Flags => (byte)(
         (Level is null ? 0 : 0x01) | (Durability is null ? 0 : 0x02) | (_bit2 is null ? 0 : 0x04) |
@@ -83,7 +83,7 @@ public sealed class ItemRecord
         if (_bit2 is not null) { _bit2.CopyTo(destination[p..]); p += 8; }
         if (_transmog is not null) { _transmog.CopyTo(destination[p..]); p += 4; }
         if (Rarity is { } r) { destination[p] = r.Rarity; destination[p + 1] = r.Extra; p += 2; }
-        if (Gem is { } g) { BinaryPrimitives.WriteUInt32LittleEndian(destination[p..], g.GemId); destination[p + 4] = g.Marker; }
+        if (Gem is { } g) { BinaryPrimitives.WriteUInt32LittleEndian(destination[p..], g.GemId); destination[p + 4] = g.Level; }
     }
 
     /// <summary>

@@ -1,10 +1,7 @@
 @* The Add item browser: categories on the left, search, rarity chips and item tiles in the middle, and what to add on
    the right. A click picks an item, another lets go of it; every picked item is added together, through the editor
    service, and the first one's slot is reported, so the tab can select it. It opens as it was left (AddItemState). *@
-@using Microsoft.JSInterop
-@implements IAsyncDisposable
 @inject EditorService EditorService
-@inject IJSRuntime JS
 
 @{
     var s = EditorService.Current;
@@ -26,201 +23,199 @@
         : several ? $"Backpack · the first {picks.Count} empty slots"
         : $"Backpack · first empty slot ({firstFree + 1})";
 }
-<div class="dialog-backdrop">
-    <div class="dialog panel add-dialog" role="dialog" aria-label="Add item" @ref="_dialog">
-        <div class="dialog-bar">
-            <h3>Add item</h3>
-            <div class="spacer"></div>
-            <button class="btn close" @onclick="OnClose">Close</button>
-        </div>
-        <div class="add-body">
-            <nav class="cats">
-                <button class="cat @(State.Category is null ? "on" : "")" data-category="All" @onclick="() => PickCategory(null)">
-                    <span class="label">All</span><span class="count">@ItemText.Count(_items.Count)</span>
+<Dialog Label="Add item" Class="add-dialog" Fitted="true">
+    <div class="dialog-bar">
+        <h3>Add item</h3>
+        <div class="spacer"></div>
+        <button class="btn close" @onclick="OnClose">Close</button>
+    </div>
+    <div class="add-body">
+        <nav class="cats">
+            <button class="cat @(State.Category is null ? "on" : "")" data-category="All" @onclick="() => PickCategory(null)">
+                <span class="label">All</span><span class="count">@ItemText.Count(_items.Count)</span>
+            </button>
+            @foreach (var (category, count) in _categories)
+            {
+                var c = category;
+                <button class="cat @(c == State.Category ? "on" : "")" data-category="@c" @onclick="() => PickCategory(c)">
+                    <span class="label">@ItemText.Category(c)</span><span class="count">@ItemText.Count(count)</span>
                 </button>
-                @foreach (var (category, count) in _categories)
+                @if (c == State.Category && _subs.TryGetValue(c, out var subs))
                 {
-                    var c = category;
-                    <button class="cat @(c == State.Category ? "on" : "")" data-category="@c" @onclick="() => PickCategory(c)">
-                        <span class="label">@ItemText.Category(c)</span><span class="count">@ItemText.Count(count)</span>
-                    </button>
-                    @if (c == State.Category && _subs.TryGetValue(c, out var subs))
+                    @foreach (var (sub, subCount) in subs)
                     {
-                        @foreach (var (sub, subCount) in subs)
-                        {
-                            var u = sub;
-                            <button class="cat subc @(u == State.SubCategory ? "on" : "")" data-sub="@u" @onclick="() => State.SubCategory = u">
-                                <span class="label">@ItemText.SubCategory(c, u)</span><span class="count">@ItemText.Count(subCount)</span>
-                            </button>
-                        }
-                    }
-                }
-            </nav>
-
-            <div class="list">
-                <div class="search"><input type="search" placeholder="Search all items…" value="@State.Query" @oninput="OnSearch" /></div>
-                <div class="chips rarities">
-                    @foreach (var rarity in Enum.GetValues<Rarity>())
-                    {
-                        var r = rarity;
-                        <button class="chip @ItemText.RarityColor(r) @(r == State.RarityFilter ? "on" : "")" @onclick="() => ToggleRarity(r)">@r</button>
-                    }
-                </div>
-                <div class="tiles">
-                    @foreach (var item in matches.Take(Limit))
-                    {
-                        var i = item;
-                        var range = ItemText.LevelRange(i.MinLevel, i.MaxLevel);
-                        // Level and base rarity tell apart items of one name ("Bow Of The Serpent" is five).
-                        <button class="tile @(picks.Any(x => x.Item.Id == i.Id) ? "sel" : "")" aria-pressed="@(picks.Any(x => x.Item.Id == i.Id) ? "true" : "false")" data-id="@i.Id.ToString("x8", CultureInfo.InvariantCulture)"
-                                data-rarity="@i.BaseRarity" title="@i.InternalName" @onclick="() => Toggle(i)">
-                            <span class="slot @ItemText.RarityClass(i.BaseRarity)"><img class="icon" src="@i.IconUrl" alt="" /></span>
-                            <span class="t">
-                                <b>@i.Name</b>
-                                <small>@(range.Length > 0 ? $"{range} · " : "")<span class="@ItemText.RarityColor(i.BaseRarity)">@i.BaseRarity</span></small>
-                                @if (i.IsLoot)
-                                {
-                                    <span class="tag tag-loot">Loot</span>
-                                }
-                            </span>
+                        var u = sub;
+                        <button class="cat subc @(u == State.SubCategory ? "on" : "")" data-sub="@u" @onclick="() => State.SubCategory = u">
+                            <span class="label">@ItemText.SubCategory(c, u)</span><span class="count">@ItemText.Count(subCount)</span>
                         </button>
                     }
-                </div>
-                @if (matches.Count == 0)
-                {
-                    <p class="muted">No items match.</p>
                 }
-                else if (matches.Count > Limit)
+            }
+        </nav>
+
+        <div class="list">
+            <div class="search"><input type="search" data-autofocus placeholder="Search all items…" value="@State.Query" @oninput="OnSearch" /></div>
+            <div class="chips rarities">
+                @foreach (var rarity in Enum.GetValues<Rarity>())
                 {
-                    <p class="muted">Showing @Limit of @ItemText.Count(matches.Count). Search or pick a category to narrow it down.</p>
+                    var r = rarity;
+                    <button class="chip @ItemText.RarityColor(r) @(r == State.RarityFilter ? "on" : "")" @onclick="() => ToggleRarity(r)">@r</button>
                 }
             </div>
-
-            <aside class="adding detail">
-                @if (_error is not null)
+            <div class="tiles">
+                @foreach (var item in matches.Take(Limit))
                 {
-                    <Banner Kind="error">@_error</Banner>
-                }
-                @if (picks is [var pick])
-                {
-                    var p = pick.Item;
-                    var gear = p.MaxStack == 1;
-                    var enhanced = State.EnhancementsOf(pick);
-                    <div class="big">
-                        <span class="slot @ItemText.RarityClass(p.BaseRarity)"><img class="icon" src="@p.IconUrl" alt="" /></span>
-                        <div>
-                            <div class="name">@p.Name</div>
-                            <div class="sub">@SubLabel(p) · <span class="@ItemText.RarityColor(p.BaseRarity)">@p.BaseRarity</span></div>
-                            @if (p.IsLoot)
+                    var i = item;
+                    var range = ItemText.LevelRange(i.MinLevel, i.MaxLevel);
+                    // Level and base rarity tell apart items of one name ("Bow Of The Serpent" is five).
+                    <button class="tile @(picks.Any(x => x.Item.Id == i.Id) ? "sel" : "")" aria-pressed="@(picks.Any(x => x.Item.Id == i.Id) ? "true" : "false")" data-id="@i.Id.ToString("x8", CultureInfo.InvariantCulture)"
+                            data-rarity="@i.BaseRarity" title="@i.InternalName" @onclick="() => Toggle(i)">
+                        <span class="slot @ItemText.RarityClass(i.BaseRarity)"><img class="icon" src="@i.IconUrl" alt="" /></span>
+                        <span class="t">
+                            <b>@i.Name</b>
+                            <small>@(range.Length > 0 ? $"{range} · " : "")<span class="@ItemText.RarityColor(i.BaseRarity)">@i.BaseRarity</span></small>
+                            @if (i.IsLoot)
                             {
                                 <span class="tag tag-loot">Loot</span>
                             }
-                        </div>
-                    </div>
-                    <div @key="p.Id">
-                        <div class="field how-many">
-                            <label>How many</label>
-                            <Stepper Value="pick.Count" Min="1" Max="p.MaxStack" ShowMax="true" Disabled="gear"
-                                     Note="@(gear ? "gear doesn't stack" : null)" OnCommit="v => pick.Count = (int)v" />
-                        </div>
-                        @if (pick.Level is { } level)
-                        {
-                            <div class="field level">
-                                <label>Level</label>
-                                @if (p.FixedLevel)
-                                {
-                                    <div class="fixed-level"><span class="value">@State.LevelOf(pick)</span><span class="max">@ItemText.SetByGame(p.MinLevel, level + enhanced)</span></div>
-                                }
-                                else
-                                {
-                                    <Stepper Value="level" Min="p.MinLevel" Max="p.MaxLevel" Note="@(ItemText.Levels(p.MinLevel, p.MaxLevel) + (enhanced > 0 ? $", +{enhanced} from enhancements" : ""))"
-                                             OnCommit="v => pick.Level = (int)v" />
-                                }
-                            </div>
-                        }
-                        @if (pick.HasRarity)
-                        {
-                            <div class="field rarity">
-                                <label>Rarity</label>
-                                <select value="@(State.Rarity ?? p.BaseRarity)" @onchange="e => OnRarity(e, p.BaseRarity)">
-                                    @foreach (var rarity in Enum.GetValues<Rarity>())
-                                    {
-                                        <option value="@rarity">@(rarity == p.BaseRarity ? $"{rarity} (its usual)" : rarity.ToString())</option>
-                                    }
-                                </select>
-                            </div>
-                        }
-                        @if (State.MaxEnhancementsOf(pick) is > 0 and var most)
-                        {
-                            <div class="field enhancements">
-                                <label>Enhancements</label>
-                                <Stepper Value="enhanced" Min="0" Max="most" ShowMax="true" OnCommit="v => State.Enhancements = (int)v" />
-                                <EnhancementList Perks="p.Perks" Active="enhanced" Rarity="State.RarityOf(pick)" />
-                            </div>
-                        }
-                    </div>
+                        </span>
+                    </button>
                 }
-                else if (several)
-                {
-                    var withRarity = picks.Count(x => x.HasRarity);
-                    var most = picks.Max(State.MaxEnhancementsOf);
-                    <div class="picks-head"><b>@picks.Count items</b><button class="btn clear-picks" @onclick="State.ClearPicks">Clear</button></div>
-                    <div class="picks">
-                        @foreach (var x in picks)
+            </div>
+            @if (matches.Count == 0)
+            {
+                <p class="muted">No items match.</p>
+            }
+            else if (matches.Count > Limit)
+            {
+                <p class="muted">Showing @Limit of @ItemText.Count(matches.Count). Search or pick a category to narrow it down.</p>
+            }
+        </div>
+
+        <aside class="adding detail">
+            @if (_error is not null)
+            {
+                <Banner Kind="error">@_error</Banner>
+            }
+            @if (picks is [var pick])
+            {
+                var p = pick.Item;
+                var gear = p.MaxStack == 1;
+                var enhanced = State.EnhancementsOf(pick);
+                <div class="big">
+                    <span class="slot @ItemText.RarityClass(p.BaseRarity)"><img class="icon" src="@p.IconUrl" alt="" /></span>
+                    <div>
+                        <div class="name">@p.Name</div>
+                        <div class="sub">@SubLabel(p) · <span class="@ItemText.RarityColor(p.BaseRarity)">@p.BaseRarity</span></div>
+                        @if (p.IsLoot)
                         {
-                            <div class="pick" @key="x.Item.Id" title="@x.Item.InternalName">
-                                <span class="slot @ItemText.RarityClass(State.RarityOf(x))"><img class="icon" src="@x.Item.IconUrl" alt="" /></span>
-                                <span class="t">
-                                    <b>@x.Item.Name</b>
-                                    <small>@PickNote(x)</small>
-                                </span>
-                                @if (x.Item.IsLoot)
-                                {
-                                    <span class="tag tag-loot">Loot</span>
-                                }
-                                <button aria-label="Don't add @x.Item.Name" title="Don't add this" @onclick="() => Toggle(x.Item)">×</button>
-                            </div>
+                            <span class="tag tag-loot">Loot</span>
                         }
                     </div>
-                    @if (withRarity > 0)
+                </div>
+                <div @key="p.Id">
+                    <div class="field how-many">
+                        <label>How many</label>
+                        <Stepper Value="pick.Count" Min="1" Max="p.MaxStack" ShowMax="true" Disabled="gear"
+                                 Note="@(gear ? ItemText.DoesntStack(p.Category) : null)" OnCommit="v => pick.Count = (int)v" />
+                    </div>
+                    @if (pick.Level is { } level)
                     {
-                        <div class="field rarity">
-                            <label>Rarity for all</label>
-                            <select value="@(State.Rarity?.ToString() ?? "")" @onchange="e => OnRarity(e, null)">
-                                <option value="">Each item's usual</option>
-                                @foreach (var rarity in Enum.GetValues<Rarity>())
-                                {
-                                    <option value="@rarity">@rarity</option>
-                                }
-                            </select>
-                            @if (withRarity < picks.Count)
+                        <div class="field level">
+                            <label>Level</label>
+                            @if (p.FixedLevel)
                             {
-                                <div class="muted">For @withRarity of the @picks.Count; the others have no rarity to set.</div>
+                                <div class="fixed-level"><span class="value">@State.LevelOf(pick)</span><span class="max">@ItemText.SetByGame(p.MinLevel, level + enhanced)</span></div>
+                            }
+                            else
+                            {
+                                <Stepper Value="level" Min="p.MinLevel" Max="p.MaxLevel" Note="@(ItemText.Levels(p.MinLevel, p.MaxLevel) + (enhanced > 0 ? $", +{enhanced} from enhancements" : ""))"
+                                         OnCommit="v => pick.Level = (int)v" />
                             }
                         </div>
                     }
-                    @if (most > 0)
+                    @if (pick.HasRarity)
                     {
-                        <div class="field enhancements">
-                            <label>Enhancements for all</label>
-                            <Stepper Value="Math.Min(State.Enhancements, most)" Min="0" Max="most" ShowMax="true" OnCommit="v => State.Enhancements = (int)v" />
-                            <div class="muted">Each item gets as many as its rarity allows.</div>
+                        <div class="field rarity">
+                            <label>Rarity</label>
+                            <select value="@(State.Rarity ?? p.BaseRarity)" @onchange="e => OnRarity(e, p.BaseRarity)">
+                                @foreach (var rarity in Enum.GetValues<Rarity>())
+                                {
+                                    <option value="@rarity">@(rarity == p.BaseRarity ? $"{rarity} (its usual)" : rarity.ToString())</option>
+                                }
+                            </select>
                         </div>
                     }
-                }
-                else
-                {
-                    <p class="muted">Pick an item to add, or several to add them together.</p>
-                }
-                <div class="field">
-                    <label>Goes to</label>
-                    <div class="sub goes-to">@goesTo</div>
+                    @if (State.MaxEnhancementsOf(pick) is > 0 and var most)
+                    {
+                        <div class="field enhancements">
+                            <label>Enhancements</label>
+                            <Stepper Value="enhanced" Min="0" Max="most" ShowMax="true" OnCommit="v => State.Enhancements = (int)v" />
+                            <EnhancementList Perks="p.Perks" Active="enhanced" Rarity="State.RarityOf(pick)" />
+                        </div>
+                    }
                 </div>
-                <button class="btn gold add" disabled="@(picks.Count == 0 || noRoom)" @onclick="Add">@(several ? $"Add {picks.Count} items" : "Add to backpack")</button>
-            </aside>
-        </div>
+            }
+            else if (several)
+            {
+                var withRarity = picks.Count(x => x.HasRarity);
+                var most = picks.Max(State.MaxEnhancementsOf);
+                <div class="picks-head"><b>@picks.Count items</b><button class="btn clear-picks" @onclick="State.ClearPicks">Clear</button></div>
+                <div class="picks">
+                    @foreach (var x in picks)
+                    {
+                        <div class="pick" @key="x.Item.Id" title="@x.Item.InternalName">
+                            <span class="slot @ItemText.RarityClass(State.RarityOf(x))"><img class="icon" src="@x.Item.IconUrl" alt="" /></span>
+                            <span class="t">
+                                <b>@x.Item.Name</b>
+                                <small>@PickNote(x)</small>
+                            </span>
+                            @if (x.Item.IsLoot)
+                            {
+                                <span class="tag tag-loot">Loot</span>
+                            }
+                            <button aria-label="Don't add @x.Item.Name" title="Don't add this" @onclick="() => Toggle(x.Item)">×</button>
+                        </div>
+                    }
+                </div>
+                @if (withRarity > 0)
+                {
+                    <div class="field rarity">
+                        <label>Rarity for all</label>
+                        <select value="@(State.Rarity?.ToString() ?? "")" @onchange="e => OnRarity(e, null)">
+                            <option value="">Each item's usual</option>
+                            @foreach (var rarity in Enum.GetValues<Rarity>())
+                            {
+                                <option value="@rarity">@rarity</option>
+                            }
+                        </select>
+                        @if (withRarity < picks.Count)
+                        {
+                            <div class="muted">For @withRarity of the @picks.Count; the others have no rarity to set.</div>
+                        }
+                    </div>
+                }
+                @if (most > 0)
+                {
+                    <div class="field enhancements">
+                        <label>Enhancements for all</label>
+                        <Stepper Value="Math.Min(State.Enhancements, most)" Min="0" Max="most" ShowMax="true" OnCommit="v => State.Enhancements = (int)v" />
+                        <div class="muted">Each item gets as many as its rarity allows.</div>
+                    </div>
+                }
+            }
+            else
+            {
+                <p class="muted">Pick an item to add, or several to add them together.</p>
+            }
+            <div class="field">
+                <label>Goes to</label>
+                <div class="sub goes-to">@goesTo</div>
+            </div>
+            <button class="btn gold add" disabled="@(picks.Count == 0 || noRoom)" @onclick="Add">@(several ? $"Add {picks.Count} items" : "Add to backpack")</button>
+        </aside>
     </div>
-</div>
+</Dialog>
 
 @code {
     /// <summary>Rendering thousands of tiles at once is slow, so the list stops here.</summary>
@@ -238,39 +233,6 @@
     private string? _error;
 
     private AddItemState State => EditorService.AddItemState;
-
-    private ElementReference _dialog;
-    private IJSObjectReference? _fit;
-
-    /// <summary>The dialog scales with the window (fit.js); its own size doesn't change, so one hand-over is enough.</summary>
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender)
-            return;
-        try
-        {
-            _fit = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/EnshroudedSaveEditor.UI/fit.js");
-            await _fit.InvokeVoidAsync("attach", _dialog, "dialog");
-        }
-        catch (JSException)
-        {
-            // The dialog still works, at its natural size.
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_fit is null)
-            return;
-        try
-        {
-            await _fit.InvokeVoidAsync("detach", _dialog);
-            await _fit.DisposeAsync();
-        }
-        catch (Exception e) when (e is JSDisconnectedException or JSException or ObjectDisposedException)
-        {
-        }
-    }
 
     protected override void OnInitialized()
     {

@@ -5,9 +5,11 @@
 @{
     Layout();
     var pos = Nodes.ToDictionary(n => n.Id, n => Place(n.X, n.Y));
+    // One tab stop for the whole tree; skilltree.js moves it with the arrow keys.
+    var stop = (Nodes.FirstOrDefault(n => n.Type == SkillNodeType.Spark) ?? Nodes.FirstOrDefault())?.Id;
     var learned = Nodes.Where(n => n.State == NodeState.Learned).Select(n => n.Id).ToHashSet();
 }
-<svg class="tree" viewBox="0 0 640 640" preserveAspectRatio="xMidYMid meet" @ref="_svg">
+<svg class="tree" viewBox="0 0 640 640" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Skill tree. Arrow keys move between skills, Enter learns or unlearns." @ref="_svg">
     @foreach (var (a, b) in Links)
     {
         if (!pos.TryGetValue(a, out var pa) || !pos.TryGetValue(b, out var pb))
@@ -24,11 +26,13 @@
         if (n.Type == SkillNodeType.Ability)
         {
             <rect x="@F(x - 6.2)" y="@F(y - 6.2)" width="12.4" height="12.4" transform="rotate(45 @F(x) @F(y))"
-                  class="@(n.Picture is null ? cls : cls + " pic")" style="@style" data-id="@n.Id" />
+                  class="@(n.Picture is null ? cls : cls + " pic")" style="@style" data-id="@n.Id"
+                  role="button" tabindex="@(n.Id == stop ? 0 : -1)" aria-label="@Spoken(n)" />
         }
         else
         {
-            <circle cx="@F(x)" cy="@F(y)" r="@F(Radius(n.Type))" class="@cls" style="@style" data-id="@n.Id" />
+            <circle cx="@F(x)" cy="@F(y)" r="@F(Radius(n.Type))" class="@cls" style="@style" data-id="@n.Id"
+                    role="button" tabindex="@(n.Id == stop ? 0 : -1)" aria-label="@Spoken(n)" />
         }
         @if (n.Picture is not null || n.Attribute is not null || n.MaxRank > 1 || n.Title is not null)
         {
@@ -81,7 +85,7 @@
     {
         var (x, y) = Place(node.X, node.Y);
         if (_module is not null)
-            await _module.InvokeVoidAsync("flyTo", _svg, x, y);
+            await _module.InvokeVoidAsync("flyTo", _svg, x, y, node.Id);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -207,6 +211,11 @@
         }
         b.CloseElement();
     };
+
+    /// <summary>The node for a screen reader: "Blink, can be learned, rank 0 of 1, cost 2".</summary>
+    private static string Spoken(SkillNodeView n) => n.Type == SkillNodeType.Spark
+        ? $"{n.Name}, always active"
+        : $"{n.Name}, {n.State switch { NodeState.Learned => "learned", NodeState.Available => "can be learned", _ => "locked" }}, rank {n.Rank} of {n.MaxRank}, cost {n.Cost}";
 
     private static string F(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
 
