@@ -244,13 +244,17 @@ The upgrades that cost Runes and Legendary Runes. The game's interface calls the
 
 **Still open:** whether perks unlock in the listed order, whether the game shows +10% for a plain damage perk, and whether an enhanced weapon's gem slot opens.
 
-## Weapon gems — editor support 2026-12-30, not tested in-game
+## Weapon gems — 2026-12-30
 
 The editor puts gems into weapons, changes their level and takes them out, by rules read from the game's own saves and text
-(`gems-spires-recipes.md`). To check, on a throwaway character:
+(`gems-spires-recipes.md`).
 
-1. A gem the editor put into a Legendary weapon at 5 of 5: does it show at the Gem Forge, at its level, and does it work?
-2. The same on a Rare weapon at 3 of 3. The editor treats that as fully upgraded; only 5 of 5 was seen.
+**In-game** (owner, 2026-12-30, editor 1.0.4): a Gem of Burning at level 12, put into a Legendary Undergrowth Staff at 5 of 5, works. The game kept the gem and its level in the save it wrote afterwards (revision 4517 to 4520).
+
+**Still open**, to check on a throwaway character:
+
+1. How a gem the editor put in shows at the Gem Forge, and whether it can be taken out there.
+2. A gem in a Rare weapon at 3 of 3. The editor treats that as fully upgraded; only 5 of 5 was seen.
 3. A weapon with a gem whose enhancements were then lowered: is the gem kept, hidden or removed?
 4. A loose gem added at a chosen level: does it keep the level?
 5. A gem slot added to a weapon without one (the editor doesn't offer this yet).

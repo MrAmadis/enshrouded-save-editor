@@ -21,7 +21,7 @@ A save editor for Enshrouded 1.0 characters, styled like the game. Pick a charac
 **Inventory**
 - Add any item in the game, one or several at once: browse by category, search by name or filter by rarity, with the game's own icons
 - Change stack sizes, and the level, durability, rarity and enhancements of gear (the upgrades that cost Runes and Legendary Runes), with what each one does
-- Put gems into weapons with a gem slot, change their level or take them out (not checked in the game yet)
+- Put gems into weapons with a gem slot, change their level or take them out
 - Drag and drop to move, swap, equip and unequip. Only the slots an item fits will take it.
 
 **Skills**
@@ -43,7 +43,7 @@ Both map options worked in testing, but not every effect in the game has been ch
 
 | Character | Inventory |
 | --- | --- |
-| ![The Character tab: name, level, XP, skill points and the map options](docs/images/character.png) | ![The Inventory tab: equipped gear, backpack and action bar](docs/images/inventory.png) |
+| ![The Character tab: name, level, XP, skill points and the map options](docs/images/character.png) | ![The Inventory tab: equipped gear, backpack, action bar, and the selected weapon with its enhancements and gem](docs/images/inventory.png) |
 | **Add item** | **Skills** |
 | ![The Add item window: every item in the game by category, with search and rarity filters](docs/images/add-item.png) | ![The Skills tab: the full skill tree with points and reskill options](docs/images/skills.png) |
 
