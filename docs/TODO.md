@@ -7,6 +7,8 @@
 - **Discover all locations:** works in-game (owner, 2026-10-27). Still open (map spec §8): whether discovered places show under the fog (check 2), and whether visiting one later still gives discovery XP (check 6). **The Ancient Spires** aren't discovered by it: unlocking them for fast travel would need research into how the game records an activated spire (map spec §6.3, §9).
 - **Enhancements** (the upgrades that cost Runes) can be edited since 1.0.3, by rules read from the game data and real saves. Enhanced boots and a bow looked right in-game (owner, 2026-12-28). **Still open:** the unlock order, the shown damage number, and whether a fully enhanced weapon's gem slot opens. See "Enhancements" in `docs/research/in-game-findings.md`.
 - **Weapon gems** can be put in, levelled and taken out since 2026-12-30. A gem the editor put into a Legendary staff works in-game (owner, 2026-12-30). **Still open:** a Rare weapon at 3 of 3, lowered enhancements, loose gem levels, and adding a gem slot. See "Weapon gems" in `docs/research/in-game-findings.md`.
+- **Layout bug, Selected panel** (1.0.4, seen 2026-12-30 at the default 1440×900): a weapon whose gem has a long description scrolls a little and cuts off "Remove from backpack", though there's free height below the panel. Seen on a Legendary Undergrowth Staff with a Gem of Burning (`.fields` 344 px tall in 329). Cause not known yet; start with `fit.js` and the `.inventory .detail` rules in `app.css`. Selecting an item must still never resize the inventory.
+- **Layout bug, Add item** (1.0.4, seen 2026-12-30): in the "All" category, long internal names without spaces (`Ability_JumpAttack_SlashUp_2H_…`) run over the neighbouring cards and add a sideways scrollbar.
 
 ## 2. Cleanup
 
