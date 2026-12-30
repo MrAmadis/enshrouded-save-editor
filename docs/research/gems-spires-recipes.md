@@ -1,8 +1,8 @@
 # Weapon gems, Ancient Spires and recipes: how the game stores them
 
 Researched 2026-12-30 from the install (types, resources and text of the December 2026 build) and 159 save files
-(fixtures, captures, backups, Steam and local folders). Everything was read only; worlds were read from copies. **Nothing
-here has been tested in-game yet.**
+(fixtures, captures, backups, Steam and local folders). Everything was read only; worlds were read from copies.
+**Tested in-game since:** one gem the editor put in (see `in-game-findings.md`, "Weapon gems"). Nothing else here has been.
 
 | | Stored in | Can the character editor do it? |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ here has been tested in-game yet.**
 - **29 gems exist** (category `WeaponGem`), with no weapon restriction in their item data.
 - **Level:** the item data says 1–105, but the game cut loose gems written at 80 and 105 to 55 (2026-10-26). Use 1–55.
 
-**To test in-game:** a gem the editor put in; a socket added to a weapon without one; a gem on a weapon that isn't fully
+**To test in-game:** a socket added to a weapon without one; a gem on a weapon that isn't fully
 enhanced; taking the gem out at a Gem Forge.
 
 ## 2. Ancient Spires
