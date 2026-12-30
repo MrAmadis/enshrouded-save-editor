@@ -22,7 +22,7 @@
     --line-2: #3d4a5c;
     --text: #e7e1d3;
     --dim: #a9a594;
-    --muted: #6f7680;
+    --muted: #8b929c;
     --gold: #d8bf86;
     --gold-2: #f1dca4;
     --shroud: #b23a5c;
@@ -35,6 +35,7 @@
     --legendary: #e8a33c;
     --danger: #e7a0b3;
     --danger-line: rgba(178, 58, 92, .7);
+    color-scheme: dark;                                    /* the browser's own scrollbars and lists */
 }
 
 * { box-sizing: border-box; }
@@ -57,6 +58,10 @@ html, body {
 h1, h2, h3 { font-family: Cinzel, Georgia, serif; font-weight: 500; margin: 0; }
 h3 { font-size: 12px; letter-spacing: .18em; color: var(--gold); text-transform: uppercase; margin-bottom: 10px; }
 
+/* The keyboard's focus, in the theme's gold; a mouse click shows none. */
+:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; }
+.dialog:focus { outline: none; }
+
 .muted { color: var(--muted); font-size: 13px; }
 
 .panel {
@@ -78,7 +83,7 @@ h3 { font-size: 12px; letter-spacing: .18em; color: var(--gold); text-transform:
     color: var(--gold-2);
     text-shadow: 0 0 18px rgba(216, 191, 134, .35);
 }
-.logo small { display: block; font-size: 10px; letter-spacing: .4em; color: var(--dim); font-weight: 500; }
+.logo small { display: block; font-size: 11px; letter-spacing: .4em; color: var(--dim); font-weight: 500; }
 
 /* Buttons */
 .btn {
@@ -184,7 +189,7 @@ h3 { font-size: 12px; letter-spacing: .18em; color: var(--gold); text-transform:
     padding: 1px 8px;
     border: 1px solid var(--line-2);
     border-radius: 999px;
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: .12em;
     text-transform: uppercase;
     color: var(--dim);
@@ -236,21 +241,15 @@ h3 { font-size: 12px; letter-spacing: .18em; color: var(--gold); text-transform:
 .tab.on::before { content: "◆"; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); font-size: 8px; color: var(--gold); }
 .tab-body { flex: 1; padding: 16px; }
 .placeholder { padding: 40px 0; text-align: center; }
-.pending {
-    display: flex;
-    gap: 14px;
-    align-items: center;
-    flex-wrap: wrap;
-    padding: 8px 18px;
-    border-top: 1px solid var(--line);
-    color: var(--dim);
-    font-size: 12px;
-    background: rgba(216, 191, 134, .05);
-    position: sticky;
-    bottom: 0;
-}
-.pending b { color: var(--gold-2); font-weight: 600; }
-.pending .hint { color: var(--muted); }
+/* Solid, so nothing shows through it; the list opens upwards, over the page. */
+.pending { position: sticky; bottom: 0; z-index: 5; border-top: 1px solid var(--line); background: var(--panel-2); color: var(--dim); font-size: 12px; }
+.pending-bar { display: flex; gap: 8px; align-items: center; padding: 6px 18px; white-space: nowrap; }
+.pending .count { min-width: 116px; font-size: 13px; }
+.pending .count.some { color: var(--gold-2); font-weight: 600; }
+.pending .btn { padding: 4px 12px; }
+.pending .hint { margin-left: auto; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.pending .edits { position: absolute; left: 0; right: 0; bottom: 100%; margin: 0; padding: 10px 18px 10px 48px; max-height: 40vh; overflow: auto; border-top: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); font-size: 13px; line-height: 1.6; box-shadow: 0 -6px 24px rgba(0, 0, 0, .6); }
+.pending .edits li::marker { color: var(--muted); }
 
 /* Number field and stepper */
 .number-field { display: inline-flex; flex-direction: column; }
@@ -348,16 +347,15 @@ h3 { font-size: 12px; letter-spacing: .18em; color: var(--gold); text-transform:
 }
 .slot .icon { width: 30px; height: 30px; pointer-events: none; }
 .slot .n { position: absolute; right: 4px; bottom: 2px; font-size: 12px; font-weight: 600; color: #f0ece2; text-shadow: 0 1px 2px #000; }
-.slot .k { position: absolute; left: 4px; top: 2px; font-size: 10px; color: var(--muted); }
+.slot .k { position: absolute; left: 4px; top: 2px; font-size: 11px; color: var(--muted); }
 .slot .lbl {
     position: absolute;
     bottom: -15px;
     left: -14px;
     right: -14px;
     text-align: center;
-    font-size: 10px;
+    font-size: 11px;
     color: var(--muted);
-    letter-spacing: .04em;
     white-space: nowrap;
 }
 .slot.r1 { background: linear-gradient(to top, rgba(140, 148, 158, .30), #141a22 70%); border-color: rgba(140, 148, 158, .45); }
@@ -378,7 +376,7 @@ h3 { font-size: 12px; letter-spacing: .18em; color: var(--gold); text-transform:
 
 /* Inventory tab */
 /* Scaled to fill the window by fit.js (CSS zoom), so it shrink-wraps its columns and centres itself. */
-.inventory { display: grid; grid-template-columns: 236px auto 286px; gap: 14px; justify-content: center; align-items: start; width: max-content; margin: 0 auto; }
+.inventory { display: grid; grid-template-columns: 236px auto 560px; gap: 14px; justify-content: center; align-items: start; width: max-content; margin: 0 auto; }
 .inventory .panel { padding: 12px; }
 .ph { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .ph h4 { margin: 0; font-family: Cinzel, Georgia, serif; font-size: 12px; letter-spacing: .18em; color: var(--gold); text-transform: uppercase; font-weight: 500; }
@@ -397,7 +395,7 @@ h3 { font-size: 12px; letter-spacing: .18em; color: var(--gold); text-transform:
 .appearance-row { display: flex; justify-content: space-between; padding-bottom: 14px; }
 .appearance .slot { --cell: 36px; border-style: dashed; }
 .appearance .slot .icon { width: 22px; height: 22px; }
-.appearance .slot .lbl { font-size: 9px; left: -6px; right: -6px; }
+.appearance .slot .lbl { left: -6px; right: -6px; }
 
 /* Selected panel (also the Add item panel) */
 .detail .big { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
@@ -433,6 +431,43 @@ h3 { font-size: 12px; letter-spacing: .18em; color: var(--gold); text-transform:
 .perk.active .perk-value { color: var(--uncommon); }
 .perk.active small { color: var(--dim); }
 .perk.active::before { background: var(--gold); border-color: var(--gold-2); }
+
+/* The gem slot, and the list of gems that takes the fields' place */
+.gem-in { display: flex; gap: 10px; align-items: flex-start; }
+.gem-in .slot, .gem-row .slot { --cell: 40px; flex: none; cursor: inherit; }
+.gem-in .slot .icon, .gem-row .slot .icon { width: 26px; height: 26px; }
+.gem-in .t, .gem-row .t { min-width: 0; line-height: 1.3; }
+.gem-in b, .gem-row b { display: block; font-size: 13px; font-weight: 600; color: var(--text); }
+.gem-in small, .gem-row small { font-size: 12px; color: var(--dim); }
+.gem-in small, .gem-row small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.gem-row small { -webkit-line-clamp: 5; }
+.gem .stepper { margin-top: 10px; }
+.gem-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.gem-head label { flex: 1; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.gem-head .btn { padding: 3px 9px; }
+.gem .btn { padding: 5px 12px; }
+.gem p { margin: 8px 0; line-height: 1.4; }
+.gem p:last-child { margin-bottom: 0; }
+/* Too tall for the window, the fields scroll under the item's name (fit.js sets the height). */
+.inventory .detail { display: flex; flex-direction: column; }
+.inventory .detail > p { margin: 0; }
+.detail-body { position: relative; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.detail-body > .fields { min-height: 0; overflow-y: auto; scrollbar-width: thin; margin: 0 -8px; padding: 0 8px; }
+/* Two columns, so that a fully enhanced weapon fits beside the backpack without scrolling. */
+.field-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.field-columns .field:first-child { margin-top: 2px; }
+.detail-body.picking > .fields { visibility: hidden; }
+.gem-picker { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.gem-picker .find { margin-bottom: 8px; }
+.gem-list { flex: 1; min-height: 0; width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 3px; }
+.gem-row { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 8px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gem-row + .gem-row { border-top: 1px solid var(--line); }
+.gem-row:hover { background: rgba(255, 255, 255, .04); }
+.gem-row.sel { background: rgba(216, 191, 134, .12); }
+.gem-row.sel b { color: var(--gold-2); }
+.gem-row:focus-visible { outline-offset: -2px; }
+.gem-list .none { padding: 0 10px; }
+.gem-picker .x-note { margin: 8px 0 10px; font-size: 12px; }
 
 /* Add item dialog */
 .dialog.add-dialog {
@@ -527,6 +562,8 @@ h3 { font-size: 12px; letter-spacing: .18em; color: var(--gold); text-transform:
 .tree .lk, .tree .nd, .tree .selring { vector-effect: non-scaling-stroke; }
 .tree .nd { cursor: pointer; }
 .tree .nd:hover { stroke: #fff; stroke-width: 2.2; }
+.tree .nd:focus { outline: none; }
+.tree .nd:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 3px; stroke: #fff; stroke-width: 2.2; }
 .tree .lab { cursor: zoom-in; font-family: Cinzel, serif; font-size: 11px; letter-spacing: .18em; text-anchor: middle; opacity: .85; }
 .tree .lk { stroke: #2a3442; stroke-width: 1.1; }
 .tree .lk.on { stroke: var(--gold); stroke-width: 1.8; filter: drop-shadow(0 0 3px rgba(216, 191, 134, .7)); }
@@ -555,7 +592,7 @@ h3 { font-size: 12px; letter-spacing: .18em; color: var(--gold); text-transform:
 .tree-panel .hint { position: absolute; left: 12px; top: 12px; z-index: 1; color: var(--muted); font-size: 12px; background: rgba(13, 18, 25, .8); padding: 5px 9px; border-radius: 3px; border: 1px solid var(--line); pointer-events: none; }
 .tree-panel .zoom { position: absolute; right: 12px; top: 12px; z-index: 1; display: flex; flex-direction: column; gap: 6px; }
 .tree-panel .zoom button { width: 34px; height: 34px; background: rgba(13, 18, 25, .92); border: 1px solid var(--line-2); color: var(--gold-2); font-size: 17px; border-radius: 3px; cursor: pointer; }
-.tree-panel .zoom button.fit { font-family: Cinzel, serif; font-size: 9px; letter-spacing: .1em; }
+.tree-panel .zoom button.fit { font-family: Cinzel, serif; font-size: 11px; }
 .tree-panel .zoomlvl { text-align: center; color: var(--muted); font-size: 11px; }
 .tree-panel .tip { position: absolute; left: var(--tx, 12px); top: var(--ty, 12px); z-index: 2; pointer-events: none; width: 250px; background: rgba(10, 14, 20, .96); border: 1px solid var(--gold); border-radius: 3px; padding: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, .6); }
 .tip .tip-name { font-family: Cinzel, serif; color: var(--gold-2); font-weight: 500; }

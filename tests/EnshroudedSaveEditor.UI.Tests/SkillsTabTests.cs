@@ -183,7 +183,7 @@ public sealed class SkillsTabTests : IDisposable
         cut.Find("input.find").Change(node.Name.ToUpperInvariant());
 
         var call = _module.VerifyInvoke("flyTo");
-        Assert.Equal(3, call.Arguments.Count);
+        Assert.Equal(4, call.Arguments.Count);
         Assert.Single(cut.FindAll("svg.tree .selring"));
         Assert.Empty(cut.FindAll(".find-miss"));
 
@@ -226,9 +226,9 @@ public sealed class SkillsTabTests : IDisposable
         Assert.Equal("22", Value(cut, "Available"));
         Assert.Equal(12, cut.FindAll("svg.tree .nd.learned").Count);
 
-        cut.Find("button.undo").Click();
+        editor.Undo();                                                     // the bottom bar's
         Assert.Equal(27, LearnedCount(editor));
-        Assert.Equal("0", Value(cut, "Available"));
+        cut.WaitForAssertion(() => Assert.Equal("0", Value(cut, "Available")));
     }
 
     [Fact]
@@ -243,15 +243,31 @@ public sealed class SkillsTabTests : IDisposable
         Assert.Equal("Nothing to refund", cut.Find(".skills-error").TextContent.Trim());
     }
 
+    // The tree is one tab stop (skilltree.js moves it), and every node says what it is.
     [Fact]
-    public void Undo_with_nothing_to_undo_shows_the_message_inline()
+    public void Nodes_can_be_reached_and_read_with_the_keyboard()
     {
         Start(2);
         var cut = _ctx.Render<SkillsTab>();
 
-        cut.Find("button.undo").Click();
+        var nodes = cut.FindAll("svg.tree .nd");
+        Assert.Single(nodes, n => n.GetAttribute("tabindex") == "0");
+        Assert.All(nodes, n => Assert.Equal("button", n.GetAttribute("role")));
+        Assert.All(nodes, n => Assert.False(string.IsNullOrWhiteSpace(n.GetAttribute("aria-label"))));
+        Assert.Contains(nodes, n => n.GetAttribute("aria-label")!.EndsWith(", always active"));
+    }
 
-        Assert.Equal("Nothing to undo", cut.Find(".skills-error").TextContent.Trim());
+    [Fact]
+    public void Undo_elsewhere_drops_an_open_question()
+    {
+        var editor = Start(2);
+        editor.SetLevel(10);
+        var cut = _ctx.Render<SkillsTab>();
+        cut.Find("button.refund-all").Click();
+
+        editor.Undo();
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".confirm-refund")));
     }
 
     // Owner, 2026-10-26: the game's picture where it has one, the attribute an attribute node raises, and learned/max

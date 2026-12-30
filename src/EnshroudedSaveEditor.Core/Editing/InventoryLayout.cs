@@ -106,6 +106,12 @@ public static class InventoryLayout
         info is { Category: ItemCategory.Weapons or ItemCategory.Equipment } ? Math.Clamp((int)rarity, 0, info.Perks.Count) : 0;
 
     /// <summary>
+    /// Whether a weapon's gem slot is open: it has every enhancement its rarity allows ("Fully upgrade the weapon to unlock
+    /// the Gem Slot"). Only Legendary weapons at 5 of 5 were seen with a gem; the lower rarities are untested in-game.
+    /// </summary>
+    public static bool GemSlotOpen(ItemInfo? info, Rarity rarity, int enhancements) => enhancements >= MaxEnhancements(info, rarity);
+
+    /// <summary>
     /// The Equipped positions: bits 0–15 of the Equipped mask. A record sits at the position of its mask bit, and
     /// records are stored in bit order with slot bytes 0…n−1 (docs/research/player-character.md).
     /// </summary>

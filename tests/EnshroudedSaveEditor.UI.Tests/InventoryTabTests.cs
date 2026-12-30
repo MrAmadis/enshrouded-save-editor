@@ -135,7 +135,7 @@ public sealed class InventoryTabTests : IDisposable
         Assert.Equal(1, ItemAt(editor.Current, Inv(30))!.Count);
         Assert.True(Chip(cut, "1").HasAttribute("disabled"));
         Assert.True(cut.Find(".detail .stack button.minus").HasAttribute("disabled"));
-        Assert.Equal(["Fireball I 87 → 500", "Fireball I 500 → 250", "Fireball I 250 → 1"], editor.Current.Pending);
+        Assert.Equal(["Fireball I 87 → 1"], editor.Current.Pending);   // one edit, not three
     }
 
     [Fact]
@@ -187,8 +187,7 @@ public sealed class InventoryTabTests : IDisposable
         [
             "Scorching Wand level 11 → 12",
             "Scorching Wand Legendary → Epic (enhancements 5 → 4)",
-            "Scorching Wand durability 352/363 → 363/363",
-            "Scorching Wand durability 363/363 → 300/300",
+            "Scorching Wand durability 352/363 → 300/300",
         ], editor.Current.Pending);
         Assert.Empty(cut.FindAll(".banner"));
         cut.Find(".detail .level input").Change("55");
@@ -562,6 +561,117 @@ public sealed class InventoryTabTests : IDisposable
         Assert.NotNull(cut.Find(".inventory"));
         cut.Find(Slot(Inv(30))).Click();
         Chip(cut.FindComponent<InventoryTab>(), "Max").Click();
-        Assert.Contains("Fireball I 87 → 500", cut.Find(".pending").TextContent);
+        cut.Find("button.show-edits").Click();
+        Assert.Contains("Fireball I 87 → 500", cut.Find(".pending .edits").TextContent);
+        cut.Find(".pending button.undo").Click();                          // undo works from this tab too
+        Assert.Equal("87", cut.Find(Slot(Inv(30)) + " .n").TextContent.Trim());
+    }
+
+    static string[] GemNames(IRenderedComponent<InventoryTab> cut) =>
+        cut.FindAll(".gem-row b").Select(b => b.TextContent).ToArray();
+
+    [Fact]
+    public void A_gem_is_picked_levelled_and_removed_in_the_selected_panel()
+    {
+        var editor = Start();
+        var cut = _ctx.Render<InventoryTab>();
+        cut.Find(Slot(Inv(16))).Click();                                   // Scorching Wand, Legendary, 5 of 5, empty slot
+
+        Assert.Equal("Choose a gem", cut.Find(".gem .change-gem").TextContent.Trim());
+        cut.Find(".gem .change-gem").Click();
+        Assert.Equal(29, GemNames(cut).Length);
+        Assert.NotNull(cut.Find(".detail-body.picking > .fields"));        // hidden, keeping the panel's height
+        cut.Find(".gem-picker input").Input("burning second");
+        Assert.Contains("Gem of Burning", GemNames(cut));
+        Assert.True(GemNames(cut).Length < 29);
+        cut.Find(".gem-row[data-id='da5cbec2']").Click();
+
+        Assert.Empty(cut.FindAll(".gem-picker"));
+        Assert.Equal("Gem of Burning", cut.Find(".gem-in b").TextContent);
+        Assert.Equal("7", cut.Find(".gem .stepper input").GetAttribute("value"));   // the character's level
+        Assert.Contains("levels 1–55", cut.Find(".gem").TextContent);
+        cut.Find(".gem .stepper input").Change("12");
+        Assert.Equal(["Put Gem of Burning (level 12) in Scorching Wand"], editor.Current.Pending);
+
+        cut.Find(".gem .change-gem").Click();
+        Assert.Equal("true", cut.Find(".gem-row[data-id='da5cbec2']").GetAttribute("aria-pressed"));
+        cut.Find(".gem-row[data-id='ea2b601d']").Click();                  // Gem of Skulls keeps the level
+        Assert.Equal("12", cut.Find(".gem .stepper input").GetAttribute("value"));
+
+        cut.Find(".gem .remove-gem").Click();
+        Assert.Empty(cut.FindAll(".gem-in"));
+    }
+
+    [Fact]
+    public void The_gem_list_closes_on_cancel_escape_and_another_item()
+    {
+        var editor = Start();
+        var cut = _ctx.Render<InventoryTab>();
+        cut.Find(Slot(Inv(16))).Click();
+
+        cut.Find(".gem .change-gem").Click();
+        cut.Find(".gem-picker .cancel").Click();
+        Assert.Empty(cut.FindAll(".gem-picker"));
+
+        cut.Find(".gem .change-gem").Click();
+        cut.Find(".gem-picker input").Input("fire");
+        cut.Find(".gem-picker").KeyDown("Escape");                         // the browser clears the search first
+        Assert.NotEmpty(cut.FindAll(".gem-picker"));
+        cut.Find(".gem-picker input").Input("");
+        cut.Find(".gem-picker").KeyDown("Escape");
+        Assert.Empty(cut.FindAll(".gem-picker"));
+
+        cut.Find(".gem .change-gem").Click();
+        cut.Find(Slot(Inv(30))).Click();
+        cut.Find(Slot(Inv(16))).Click();
+        Assert.Empty(cut.FindAll(".gem-picker"));
+        Assert.Empty(editor.Current.Pending);
+    }
+
+    [Fact]
+    public void A_closed_gem_slot_offers_the_enhancements_and_keeps_its_gem()
+    {
+        var editor = Start();
+        editor.SetGem(Inv(16), 0xda5cbec2, 12);
+        editor.SetEnhancements(Inv(16), 3);
+        var cut = _ctx.Render<InventoryTab>();
+        cut.Find(Slot(Inv(16))).Click();
+
+        Assert.Equal("Gem of Burning", cut.Find(".gem-in b").TextContent);
+        Assert.Contains("needs 5 of 5 enhancements", cut.Find(".gem-closed").TextContent);
+        Assert.True(cut.Find(".gem .change-gem").HasAttribute("disabled"));
+        Assert.False(cut.Find(".gem .remove-gem").HasAttribute("disabled"));
+
+        cut.Find(".gem .open-gem-slot").Click();
+        Assert.Empty(cut.FindAll(".gem-closed"));
+        Assert.Equal(5, ItemAt(editor.Current, Inv(16))!.Enhancements);
+        Assert.False(cut.Find(".gem .change-gem").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void A_weapon_without_a_gem_slot_says_so()
+    {
+        Plant(C(2), s => s.Player.Container(ContainerKind.Inventory)!.Records.Single(r => r.Slot == 16).Gem = null);
+        Start();
+        var cut = _ctx.Render<InventoryTab>();
+
+        cut.Find(Slot(Inv(16))).Click();
+        Assert.Equal("This weapon has no gem slot.", cut.Find(".no-gem-slot").TextContent);
+        Assert.Empty(cut.FindAll(".gem button"));
+        cut.Find(Slot(Inv(30))).Click();                                   // ammunition: no gem field at all
+        Assert.Empty(cut.FindAll(".gem"));
+    }
+
+    [Fact]
+    public void An_unknown_gem_shows_its_id()
+    {
+        Plant(C(2), s => s.Player.Container(ContainerKind.Inventory)!.Records.Single(r => r.Slot == 16).Gem = (0xdeadbeef, 9));
+        Start();
+        var cut = _ctx.Render<InventoryTab>();
+
+        cut.Find(Slot(Inv(16))).Click();
+        Assert.Equal("Unknown gem deadbeef", cut.Find(".gem-in b").TextContent);
+        cut.Find(".gem .stepper button.plus").Click();
+        Assert.Equal("10", cut.Find(".gem .stepper input").GetAttribute("value"));
     }
 }

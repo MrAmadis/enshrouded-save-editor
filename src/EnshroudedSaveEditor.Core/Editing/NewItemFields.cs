@@ -19,7 +19,8 @@ public static class NewItemFields
     /// <item>for an unstackable item, one of the same category, equipment slot and weapon type (needs
     /// <paramref name="items"/>; the weapon type keeps throwables and torches apart from other weapons).</item>
     /// </list>
-    /// Ghost records have no fields, so they are never copied. With no such record, stackable items get no fields
+    /// Ghost records have no fields, so they are never copied. A weapon gem always gets a level and nothing else
+    /// (<c>0x01</c>, as the game writes loose ones), because one added by an older editor may lack it. With no such record, stackable items get no fields
     /// (no stackable record in any save has any); otherwise armour and rings get level and rarity (<c>0x11</c>),
     /// shields level, durability and rarity (<c>0x13</c>, as every shield seen has durability), weapons level,
     /// durability, rarity and a gem socket (<c>0x33</c>), and everything else no fields.
@@ -44,7 +45,7 @@ public static class NewItemFields
 
         var records = pc.Containers.SelectMany(c => c.Records).Where(r => !r.IsGhost).ToList();
         var sameId = records.FirstOrDefault(r => r.ItemId == info.Id);
-        var template = sameId
+        var template = info.Category == ItemCategory.WeaponGem ? null : sameId
             ?? (info.MaxStack == 1 && items is not null
                 ? records.FirstOrDefault(r => items.Find(r.ItemId) is { MaxStack: 1 } other
                     && other.Category == info.Category && other.Slot == info.Slot && other.WeaponType == info.WeaponType)
@@ -76,6 +77,7 @@ public static class NewItemFields
 
     static byte DefaultFlags(ItemInfo info) => info switch
     {
+        { Category: ItemCategory.WeaponGem } => 0x01,
         { MaxStack: > 1 } => 0x00,
         { Category: ItemCategory.Weapons } => 0x33,
         { Category: ItemCategory.Equipment, Slot: EquipSlot.Shield } => 0x13,

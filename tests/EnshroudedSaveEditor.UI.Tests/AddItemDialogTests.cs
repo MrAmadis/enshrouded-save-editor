@@ -181,6 +181,23 @@ public sealed class AddItemDialogTests : IDisposable
             }
     }
 
+    // Gems were added without a level, and called gear.
+    [Fact]
+    public void A_gem_is_added_at_a_chosen_level()
+    {
+        var editor = Start();
+        var cut = OpenDialog();
+        Search(cut, "gem of burning");
+        Click(cut, 0xda5cbec2);
+
+        Assert.Contains("gems don't stack", cut.Find(".add-dialog .how-many").TextContent);
+        Assert.Contains("levels 1–55", cut.Find(".add-dialog .level").TextContent);
+        cut.Find(".add-dialog .level input").Change("40");
+        cut.Find(".add-dialog button.add").Click();
+
+        Assert.Equal("40", cut.Find(".detail .level input").GetAttribute("value"));
+    }
+
     // Owner, 2026-10-26: the Add item dialog scales with the window too (fit.js, "dialog": a share of the window).
     [Fact]
     public void The_dialog_is_fitted_to_the_window()

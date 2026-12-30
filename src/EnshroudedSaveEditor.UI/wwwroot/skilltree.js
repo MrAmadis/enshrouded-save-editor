@@ -63,9 +63,54 @@ export function zoomBy(svg, factor) {
 
 export function fit(svg) { animateTo(svg, { x: 0, y: 0, w: S }); }
 
-export function flyTo(svg, x, y) {
+// id: the node flown to, which Tab then goes to; none for an archetype name.
+export function flyTo(svg, x, y, id) {
+    const node = id && svg.querySelector(`.nd[data-id="${id}"]`);
+    if (node) setStop(svg, node);
     const w = S / 3.2;
     animateTo(svg, { x: x - w / 2, y: y - w / 2, w });
+}
+
+// Keyboard: the tree is one tab stop. Arrow keys go to the nearest node that way (sideways distance counts double), Enter
+// and Space click it, and the node's card shows beside it.
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+function setStop(svg, node) {
+    svg.querySelectorAll(".nd[tabindex='0']").forEach(n => n.setAttribute("tabindex", "-1"));
+    node.setAttribute("tabindex", "0");
+}
+
+function centre(node) {
+    const b = node.getBBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+}
+
+function nearest(svg, from, [dx, dy]) {
+    const c = centre(from);
+    let best = null, least = Infinity;
+    for (const n of svg.querySelectorAll(".nd")) {
+        if (n === from) continue;
+        const p = centre(n), x = p.x - c.x, y = p.y - c.y;
+        const along = x * dx + y * dy, aside = Math.abs(x * dy) + Math.abs(y * dx);
+        if (along <= 0.5 || aside > along * 2) continue;
+        const score = along + 2 * aside;
+        if (score < least) { least = score; best = n; }
+    }
+    return best;
+}
+
+// Pans just enough that the node isn't at or past the edge.
+function reveal(svg, node) {
+    const st = state(svg), vb = st.vb, c = centre(node), m = vb.w * 0.08;
+    const x = Math.min(c.x - m, Math.max(c.x + m - vb.w, vb.x)), y = Math.min(c.y - m, Math.max(c.y + m - vb.h, vb.y));
+    if (x === vb.x && y === vb.y || vb.w >= S) return;
+    st.vb = { ...vb, x, y };
+    apply(svg);
+}
+
+function centreOnScreen(node) {
+    const r = node.getBoundingClientRect();
+    return { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
 }
 
 export function attach(svg, dotnetRef) {
@@ -111,6 +156,31 @@ export function attach(svg, dotnetRef) {
     on("mouseover", over);
     on("mousemove", over);
     on("mouseout", e => { if (nodeId(e.target)) hover(0); });
+
+    // On the parent: Chrome lets Tab stop at an SVG that listens for focus itself.
+    const panel = svg.parentElement;
+    const onPanel = (type, fn) => { panel.addEventListener(type, fn); st.off.push(() => panel.removeEventListener(type, fn)); };
+    onPanel("focusin", e => {
+        if (!nodeId(e.target)) return;
+        setStop(svg, e.target);
+        if (!e.target.matches(":focus-visible")) return;     // a mouse click: the hover card is there already
+        reveal(svg, e.target);
+        place(svg, centreOnScreen(e.target), "t");
+        hover(nodeId(e.target));
+    });
+    onPanel("focusout", e => { if (nodeId(e.target)) hover(0); });
+    on("keydown", e => {
+        const id = nodeId(e.target);
+        if (!id || e.ctrlKey || e.altKey || e.metaKey) return;
+        if (ARROWS[e.key]) {
+            e.preventDefault();
+            nearest(svg, e.target, ARROWS[e.key])?.focus({ preventScroll: true });
+        } else if ((e.key === "Enter" || e.key === " ") && !e.repeat) {
+            e.preventDefault();
+            place(svg, centreOnScreen(e.target), "p");
+            dotnetRef.invokeMethodAsync("NodeClicked", id);
+        }
+    });
     apply(svg);
 }
 

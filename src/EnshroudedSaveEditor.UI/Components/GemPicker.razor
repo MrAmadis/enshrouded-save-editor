@@ -1,0 +1,61 @@
+@* The list of weapon gems, in the Selected panel: a search, then every gem with what it does. A click picks one. *@
+@using Microsoft.JSInterop
+
+@{
+    var matches = Matches();
+}
+<div class="gem-picker" @onkeydown="OnKey">
+    <input type="search" class="find" placeholder="Search gems…" aria-label="Search gems" value="@_query" @oninput="e => _query = e.Value?.ToString() ?? string.Empty" @ref="_search" />
+    <div class="gem-list">
+        @foreach (var gem in matches)
+        {
+            var g = gem;
+            <button class="gem-row @(g.Id == Current ? "sel" : "")" aria-pressed="@(g.Id == Current ? "true" : "false")"
+                    data-id="@g.Id.ToString("x8", CultureInfo.InvariantCulture)" @onclick="() => OnPick.InvokeAsync(g)">
+                <span class="slot @ItemText.RarityClass(g.Rarity)"><img class="icon" src="@g.IconUrl" alt="" /></span>
+                <span class="t"><b>@g.Name</b><small title="@g.Effect">@g.Effect</small></span>
+            </button>
+        }
+        @if (matches.Count == 0)
+        {
+            <p class="muted none">No gems match.</p>
+        }
+    </div>
+    <p class="muted x-note">X is a number the game works out, mostly from the gem's level.</p>
+    <button class="btn cancel" @onclick="OnCancel">Cancel</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<GemView> Gems { get; set; } = [];
+    /// <summary>The gem in the slot now.</summary>
+    [Parameter] public uint? Current { get; set; }
+    [Parameter] public EventCallback<GemView> OnPick { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private string _query = "";
+    private ElementReference _search;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        try
+        {
+            await _search.FocusAsync(preventScroll: true);
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    /// <summary>Every word typed must be in the gem's name or in what it does: "fire damage" finds Gem of Burning.</summary>
+    private List<GemView> Matches()
+    {
+        var words = _query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return Gems.Where(g => words.All(w => g.Name.Contains(w, StringComparison.OrdinalIgnoreCase)
+            || g.Effect.Contains(w, StringComparison.OrdinalIgnoreCase))).ToList();
+    }
+
+    /// <summary>Esc goes back; with text in the search, it clears that first (the browser does it).</summary>
+    private Task OnKey(KeyboardEventArgs e) => e.Key == "Escape" && _query.Length == 0 ? OnCancel.InvokeAsync() : Task.CompletedTask;
+}

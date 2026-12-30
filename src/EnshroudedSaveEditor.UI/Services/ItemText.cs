@@ -78,6 +78,19 @@ public static class ItemText
     public static string SetByGame(int baseLevel, int level) =>
         level == baseLevel ? "set by the game" : $"set by the game: base {baseLevel} plus enhancements";
 
+    /// <summary>
+    /// What a gem does, in the game's words. Its numbers follow a level curve the editor can't read, so each shows as X.
+    /// </summary>
+    public static string GemEffect(string description) => description.Replace("%k", "X").Replace("%%", "%");
+
+    /// <summary>Beside "How many" for an item that comes one to a slot.</summary>
+    public static string DoesntStack(ItemCategory category) => category switch
+    {
+        ItemCategory.Weapons or ItemCategory.Equipment => "gear doesn't stack",
+        ItemCategory.WeaponGem => "gems don't stack",
+        _ => "doesn't stack",
+    };
+
     /// <summary>Thousands separated, as the category counts show.</summary>
     public static string Count(int n) => n.ToString("N0", CultureInfo.InvariantCulture);
 

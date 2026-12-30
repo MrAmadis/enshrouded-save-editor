@@ -3,6 +3,31 @@ using EnshroudedSaveEditor.Core.Model;
 namespace EnshroudedSaveEditor.UI.Services;
 
 /// <summary>
+/// One edit's line. An edit that sets a value also says what it set (<see cref="Of"/>), so that setting the same thing again
+/// right away makes one edit of the two: 23 → 24 and 24 → 27 is 23 → 27.
+/// </summary>
+public sealed record Change(string Line)
+{
+    private object? What { get; init; }
+    private object? From { get; init; }
+    private object? To { get; init; }
+    private Func<object, object, string>? Words { get; init; }
+
+    public static implicit operator Change(string line) => new(line);
+
+    /// <param name="what">Tells the thing set apart from every other: ("level", slot, item id).</param>
+    public static Change Of<T>(object what, T from, T to, Func<T, T, string> words) where T : notnull =>
+        new(words(from, to)) { What = what, From = from, To = to, Words = (a, b) => words((T)a, (T)b) };
+
+    /// <summary>Whether <paramref name="next"/> sets the same thing again.</summary>
+    public bool Continues(Change next) => What is not null && What.Equals(next.What);
+
+    /// <summary>This edit and <paramref name="next"/> as one; null when they end where this one started.</summary>
+    public Change? Then(Change next) =>
+        From!.Equals(next.To) ? null : next with { Line = Words!(From, next.To!), From = From };
+}
+
+/// <summary>
 /// The unsaved edits as the bottom bar lists them: one human line per edit ("Copper Ore 12 → 37", "Added Hunting Bow",
 /// "Level 7 → 10"). Undo drops the lines of the edits it reverts; a save or reload clears it.
 /// </summary>
@@ -12,14 +37,17 @@ public sealed class ChangeLog
 
     public const string ClearedFog = "Cleared fog of war";
 
-    private readonly List<string> _lines = [];
+    private readonly List<Change> _lines = [];
 
     public int Count => _lines.Count;
 
     /// <summary>A copy of the lines, oldest first.</summary>
-    public IReadOnlyList<string> Lines => _lines.ToArray();
+    public IReadOnlyList<string> Lines => _lines.Select(c => c.Line).ToArray();
 
-    public void Add(string line) => _lines.Add(line);
+    /// <summary>The newest edit; null when there is none.</summary>
+    public Change? Last => _lines.Count > 0 ? _lines[^1] : null;
+
+    public void Add(Change change) => _lines.Add(change);
 
     /// <summary>Keeps the first <paramref name="count"/> lines.</summary>
     public void TruncateTo(int count)
@@ -36,9 +64,22 @@ public sealed class ChangeLog
 
     /// <summary>"Torch Rare → Epic", with " (enhancements 5 → 4)" when the new rarity allows fewer.</summary>
     public static string ItemRarity(string item, Rarity from, Rarity to, int oldEnhancements, int enhancements) =>
+        from == to ? Enhancements(item, oldEnhancements, enhancements) :
         $"{item} {from} → {to}{(oldEnhancements == enhancements ? "" : $" (enhancements {oldEnhancements} → {enhancements})")}";
 
     public static string Enhancements(string item, int from, int to) => $"{item} enhancements {from} → {to}";
+
+    /// <summary>
+    /// "Put Gem of Burning (level 12) in Scorching Wand", "Gem of Burning level 5 → 12 in Scorching Wand", "Gem of Burning →
+    /// Gem of Skulls (level 12) in Scorching Wand" or "Removed Gem of Burning from Scorching Wand"; a null gem is an empty slot.
+    /// </summary>
+    public static string Gem(string item, (string? Gem, int Level) from, (string? Gem, int Level) to) => (from.Gem, to.Gem) switch
+    {
+        (null, _) => $"Put {to.Gem} (level {to.Level}) in {item}",
+        (_, null) => $"Removed {from.Gem} from {item}",
+        _ when from.Gem == to.Gem => $"{to.Gem} level {from.Level} → {to.Level} in {item}",
+        _ => $"{from.Gem} → {to.Gem} (level {to.Level}) in {item}",
+    };
 
     public static string Durability(string item, (uint Current, uint Max) from, (uint Current, uint Max) to) =>
         $"{item} durability {from.Current}/{from.Max} → {to.Current}/{to.Max}";

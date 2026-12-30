@@ -15,7 +15,7 @@ public readonly record struct ItemRef(ContainerKind Kind, byte Slot);
 /// anything changes, and every edit it accepts leaves records that <see cref="PlayerCharacter.ToBytes"/> can write.
 /// A ghost record (count 0, no fields) counts as an empty slot.
 /// <list type="bullet">
-/// <item>Count, level, rarity, enhancement and durability edits keep the record's size, so they work on any located record,
+/// <item>Count, level, rarity, enhancement, gem and durability edits keep the record's size, so they work on any located record,
 /// Equipped ones included.</item>
 /// <item>Adding, moving and removing need <see cref="InventoryStatus.Full"/>. New items go into the backpack
 /// (Inventory, or Extra within the equipped backpack's extension), never straight into Equipped.</item>
@@ -131,6 +131,42 @@ public sealed class InventoryEditor(SaveSession s, IItemCatalog items)
         if (max == 0) throw new EditRejectedException($"{NameOf(rec)} can't be enhanced.");
         if (enhancements < 0 || enhancements > max) throw new EditRejectedException($"Enhancements must be between 0 and {max}.");
     }
+
+    /// <summary>
+    /// Puts a gem into the record's gem socket, replacing the one there, or changes the level of the one there. The slot must
+    /// be open (<see cref="InventoryLayout.GemSlotOpen"/>). A gem missing from the game data can only be levelled.
+    /// </summary>
+    public void SetGem(ItemRef r, uint gemId, int level)
+    {
+        var rec = Item(r);
+        if (rec.Gem is not { } current) throw NoGemSlot(rec);
+        var gem = items.Find(gemId);
+        if (gemId == 0 || (gem is null ? gemId != current.GemId : gem.Category != ItemCategory.WeaponGem))
+            throw new EditRejectedException("Only weapon gems go into a gem slot.");
+        EnsureLevelAllowed(gem, level);
+        var info = items.Find(rec.ItemId);
+        var (rarity, enhancements) = rec.Rarity ?? default;
+        if (!InventoryLayout.GemSlotOpen(info, (Rarity)rarity, enhancements))
+        {
+            var max = InventoryLayout.MaxEnhancements(info, (Rarity)rarity);
+            throw new EditRejectedException($"The gem slot opens at {max} of {max} enhancements.");
+        }
+        if (current == (gemId, (byte)level)) throw new EditRejectedException($"Already level {level}");
+        rec.Gem = (gemId, (byte)level);
+        s.MarkChanged();
+    }
+
+    /// <summary>Empties the record's gem socket. The gem is gone: it doesn't go into the backpack.</summary>
+    public void RemoveGem(ItemRef r)
+    {
+        var rec = Item(r);
+        if (rec.Gem is not { } current) throw NoGemSlot(rec);
+        if (current.GemId == 0) throw new EditRejectedException($"{NameOf(rec)} has no gem in it.");
+        rec.Gem = (0, 0);
+        s.MarkChanged();
+    }
+
+    EditRejectedException NoGemSlot(ItemRecord rec) => new($"{NameOf(rec)} has no gem slot.");
 
     /// <summary>The record must have durability; 1 ≤ max and current ≤ max.</summary>
     public void SetDurability(ItemRef r, uint current, uint max)

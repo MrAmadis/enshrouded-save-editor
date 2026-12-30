@@ -6,6 +6,7 @@
 - **Clear fog of war:** works in-game (owner, 2026-10-27). Not reported yet: whether Midhollow, Fox Chase and the Ancient Spires show without being visited (map spec `2026-10-26-map-fog-and-locations-design.md` §8, check 2).
 - **Discover all locations:** works in-game (owner, 2026-10-27). Still open (map spec §8): whether discovered places show under the fog (check 2), and whether visiting one later still gives discovery XP (check 6). **The Ancient Spires** aren't discovered by it: unlocking them for fast travel would need research into how the game records an activated spire (map spec §6.3, §9).
 - **Enhancements** (the upgrades that cost Runes) can be edited since 1.0.3, by rules read from the game data and real saves. Enhanced boots and a bow looked right in-game (owner, 2026-12-28). **Still open:** the unlock order, the shown damage number, and whether a fully enhanced weapon's gem slot opens. See "Enhancements" in `docs/research/in-game-findings.md`.
+- **Weapon gems** can be put in, levelled and taken out since 2026-12-30. **Nothing about them is tested in-game yet:** see "Weapon gems" in `docs/research/in-game-findings.md` for the five checks.
 
 ## 2. Cleanup
 

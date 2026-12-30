@@ -276,14 +276,97 @@ public sealed class EditorServiceTests : IDisposable
     {
         var e = Start();
         e.Open(C(2));
-        for (var xp = 1; xp <= 60; xp++) e.SetXp(xp);
+        for (var i = 1; i <= 30; i++)                                     // in turns, so no edit joins the one before
+        {
+            e.SetXp(i);
+            e.SetLevel(i % 2 == 0 ? 10 : 11);
+        }
 
         for (var i = 0; i < 50; i++) e.Undo();
 
-        Assert.Equal(10u, e.Current.Xp);
+        Assert.Equal(5u, e.Current.Xp);
         Assert.Equal(10, e.Current.Pending.Count);
         Assert.False(e.Current.CanUndo);
         Rejected(() => e.Undo());
+    }
+
+    [Fact]
+    public void Setting_the_same_thing_again_is_one_edit()
+    {
+        var e = Start();
+        e.Open(C(2));
+        e.SetName("Zed");
+        foreach (var level in new[] { 12, 13, 14 }) e.SetItemLevel(Inv(16), level);
+        Assert.Equal(["Name Amadis → Zed", "Scorching Wand level 11 → 14"], e.Current.Pending);
+
+        e.SetCount(Inv(30), 88);
+        e.SetItemLevel(Inv(16), 15);                                      // something else came between
+        Assert.Equal(["Fireball I 87 → 88", "Scorching Wand level 14 → 15"], e.Current.Pending.Skip(2));
+        e.Undo();
+        e.Undo();
+
+        Assert.Equal(["Name Amadis → Zed"], e.Undo().Pending);
+        Assert.Equal(11, ItemAt(e.Current, Inv(16)).Level);
+    }
+
+    // Lowering a level-55 item's enhancements and raising them again must not lose anything: the old records come back.
+    [Fact]
+    public void Setting_a_value_back_drops_the_edit()
+    {
+        var e = Start();
+        var wand = ItemAt(e.Open(C(2)), Inv(16));
+        e.SetEnhancements(Inv(16), 1);
+        e.SetEnhancements(Inv(16), 0);
+        var back = e.SetEnhancements(Inv(16), wand.Enhancements);
+
+        Assert.Empty(back.Pending);
+        Assert.False(back.CanUndo);
+        Assert.Equal(wand.Level, ItemAt(back, Inv(16)).Level);
+        Assert.Equal(0, e.OpenSession!.ChangeCount);
+    }
+
+    [Fact]
+    public void The_rarity_line_covers_the_whole_change()
+    {
+        var e = Start();
+        e.Open(C(2));                                                     // Scorching Wand: Legendary, 5 enhancements
+        e.SetRarity(Inv(16), Rarity.Rare);
+        Assert.Equal("Scorching Wand Legendary → Rare (enhancements 5 → 3)", e.Current.Pending[^1]);
+        Assert.Equal("Scorching Wand enhancements 5 → 3", e.SetRarity(Inv(16), Rarity.Legendary).Pending[^1]);
+    }
+
+    const uint GemOfBurning = 0xda5cbec2, GemOfSkulls = 0xea2b601d;
+
+    [Fact]
+    public void A_gem_can_be_put_in_levelled_replaced_and_removed()
+    {
+        var e = Start();
+        e.Open(C(2));
+        var full = ItemAt(e.Current, Inv(16));                            // Legendary, 5 of 5 enhancements
+        Assert.Equal(new GemSlotView(true, null, 0), full.GemSlot);
+
+        e.SetGem(Inv(16), GemOfBurning, 7);
+        var view = e.SetGem(Inv(16), GemOfBurning, 12);
+        Assert.Equal("Put Gem of Burning (level 12) in Scorching Wand", view.Pending[^1]);
+        var slot = ItemAt(view, Inv(16)).GemSlot!;
+        Assert.Equal(("Gem of Burning", 12), (slot.Gem!.Name, slot.Level));
+        Assert.StartsWith("Dealing fire damage applies burning for X which deals X per second.", slot.Gem.Effect);
+
+        e.SetCount(Inv(30), 88);
+        Assert.Equal("Gem of Burning → Gem of Skulls (level 12) in Scorching Wand", e.SetGem(Inv(16), GemOfSkulls, 12).Pending[^1]);
+        Assert.Equal("Removed Gem of Burning from Scorching Wand", e.RemoveGem(Inv(16)).Pending[^1]);
+        e.Undo();
+        Assert.Equal("Gem of Burning", ItemAt(e.Current, Inv(16)).GemSlot!.Gem!.Name);
+    }
+
+    [Fact]
+    public void Gems_lists_every_weapon_gem_by_name()
+    {
+        var gems = Start().Gems();
+        Assert.Equal(29, gems.Count);
+        Assert.Equal(gems.Select(g => g.Name).Order(StringComparer.OrdinalIgnoreCase), gems.Select(g => g.Name));
+        Assert.All(gems, g => Assert.DoesNotContain("%k", g.Effect));
+        Assert.All(gems, g => Assert.DoesNotContain("%%", g.Effect));
     }
 
     [Fact]
@@ -865,7 +948,7 @@ public sealed class EditorServiceTests : IDisposable
             Rejected(() => e.AddItem(CopperOre, 1, null, null, null)).Message);
         Rejected(() => e.MoveItem(Inv(30), Inv(35)));
         e.SetCount(Inv(30), 100);
-        e.SetCount(Inv(30), 120);
+        e.SetCount(Inv(31), 50);
         var undone = e.Undo();
         Assert.Equal(InventoryStatus.InPlaceOnly, undone.Inventory);
         Assert.Equal(100, ItemAt(undone, Inv(30)).Count);
